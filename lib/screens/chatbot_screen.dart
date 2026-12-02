@@ -914,16 +914,128 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   // ---------------------------------------------------
   // SMALL NOTE UNDER THE INPUT BAR
   // ---------------------------------------------------
+  Future<void> showSupportDialog() async {
+    final withdraw = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Support and Assistance'),
+        content: const SingleChildScrollView(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('You do not need to finish your check-in to seek help.'),
+              SizedBox(height: 16),
+              Text('Emergency assistance', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('If you might hurt yourself or are in immediate danger, call 911 or go to the nearest emergency department. Reach out to someone you trust.'),
+              SizedBox(height: 16),
+              Text('Contact OCPS', style: TextStyle(fontWeight: FontWeight.bold)),
+              Text('You can visit your campus OCPS office for counseling support. Contact details are pending verification.'),
+              SizedBox(height: 16),
+              Text('Participation in check-ins is voluntary.'),
+            ],
+          ),
+        ),
+        actions: [
+          if (validOwner && activeSessions.isNotEmpty && !openingScreening && !checking && !isWaiting)
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Withdraw from check-in'),
+            ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Close'),
+          ),
+        ],
+      ),
+    );
+    if (withdraw == true && validOwner) await withdrawCheckIns();
+  }
+
+  Future<void> withdrawCheckIns() async {
+    if (!validOwner || openingScreening || checking || isWaiting) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Withdraw from check-ins?'),
+        content: const Text(
+          'This will close all your unfinished check-ins without submitting them. '
+          'Previously saved answers are not deleted. You can still seek support.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Go back'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Confirm withdrawal'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !validOwner || openingScreening || checking || isWaiting) return;
+    setState(() => openingScreening = true);
+    bool failed = false;
+    try {
+      final sessions = await screeningService.getActiveSessions();
+      if (!validOwner) return;
+      for (final session in sessions) {
+        if (!validOwner) return;
+        await screeningService.declineScreening(session['screening_id'] as String);
+      }
+    } catch (_) {
+      failed = true;
+    } finally {
+      if (validOwner) {
+        setState(() {
+          screening = null;
+          selectedAnswer = null;
+          openingScreening = false;
+          checking = true;
+        });
+        await refreshScreenings();
+        if (validOwner) {
+          if (failed || checkFailed || activeSessions.isNotEmpty) {
+            showScreeningError();
+          } else {
+            setState(() {
+              messages.add(const ChatMessage(
+                text: 'Your unfinished check-ins have been closed. You can still seek support.',
+                fromUser: false,
+              ));
+            });
+            scrollToBottom();
+          }
+        }
+      }
+    }
+  }
+
   Widget buildDisclaimer() {
-    return const Padding(
-      padding: EdgeInsets.fromLTRB(24, 10, 24, 14),
-      child: Text(
-        "Pat doesn't replace professional care. In a crisis, get immediate support.",
-        textAlign: TextAlign.center,
-        style: TextStyle(fontSize: 9, color: Colors.black54),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            "Pat doesn't replace professional care.",
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 9, color: Colors.black54),
+          ),
+          TextButton(
+            onPressed: showSupportDialog,
+            child: const Text(
+              'In a crisis, get immediate support.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 12, color: kCoral, decoration: TextDecoration.underline),
+            ),
+          ),
+        ],
       ),
     );
   }
+
 }
 
 // =====================================================
