@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../constants/colors.dart';
 import '../services/health_service.dart';
+import '../services/mood_score_service.dart';
 import 'daily_checkin_screen.dart';
 import 'notifications_screen.dart';
 
@@ -32,13 +33,8 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   List<String> todayMoods = [];
 
-  static const Map<String, int> moodScores = {
-    'CALM': 100,
-    'OKAY': 75,
-    'ANXIOUS': 25,
-    'SAD': 25,
-    'STRESSED': 25,
-  };
+  bool _moodLoading = true;
+  bool _moodLoadFailed = false;
 
   static const Color kBackground = Color(0xFFF4F4F4);
   static const Color kHeartCard = Color(0xFFFDDDE0);
@@ -137,36 +133,42 @@ class _DashboardScreenState extends State<DashboardScreen>
     });
   }
 
-  // CALCULATE DAILY MOOD SCORE
-
-  int? calculateDailyMoodScore(List<String> moods) {
-    final scores = moods
-        .map((m) => moodScores[m.trim().toUpperCase()])
-        .whereType<int>()
-        .toList();
-
-    if (scores.isEmpty) return null;
-
-    final total = scores.fold<int>(0, (sum, score) => sum + score);
-
-    return (total / scores.length).round();
-  }
-
   // LOAD TODAY'S MANUAL CHECK-INS
 
   Future<void> loadTodayMood() async {
+    if (!mounted) return;
     final id = _accountId;
     final request = ++_moodRequest;
+    final now = DateTime.now();
+    final startOfDay = DateTime(now.year, now.month, now.day);
+    final endOfDay = DateTime(now.year, now.month, now.day + 1);
 
-    if (id == null) return;
+    bool isCurrent() {
+      final current = DateTime.now();
+      return mounted && id == _accountId &&
+          id == Supabase.instance.client.auth.currentUser?.id &&
+          request == _moodRequest &&
+          current.year == now.year && current.month == now.month &&
+          current.day == now.day;
+    }
+
+    if (id == null) {
+      setState(() {
+        _moodLoading = false;
+        _moodLoadFailed = false;
+        todayMoods = [];
+        mood = null;
+        wellnessScore = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _moodLoading = true;
+      _moodLoadFailed = false;
+    });
 
     try {
-      final now = DateTime.now();
-
-      final startOfDay = DateTime(now.year, now.month, now.day);
-
-      final endOfDay = DateTime(now.year, now.month, now.day + 1);
-
       final rows = await Supabase.instance.client
           .from('mood_checkins')
           .select('mood, created_at')
@@ -177,41 +179,26 @@ class _DashboardScreenState extends State<DashboardScreen>
 
       final moods = rows
           .map((row) => row['mood'].toString().trim().toUpperCase())
-          .where((m) => moodScores.containsKey(m))
+          .where((m) => MoodScoreService.scoreForMood(m) != null)
           .toList();
 
-      if (!mounted || id != _accountId || request != _moodRequest) {
-        return;
-      }
-
-      if (todayText() != '${_months[now.month - 1]} ${now.day}, ${now.year}') {
-        return;
-      }
-
-      final calculatedScore = calculateDailyMoodScore(moods);
+      if (!isCurrent()) return;
 
       setState(() {
         todayMoods = moods;
-
         mood = moods.isEmpty ? null : moods.last;
-
-        wellnessScore = calculatedScore;
+        wellnessScore = MoodScoreService.calculateDailyScore(moods);
+        _moodLoading = false;
+        _moodLoadFailed = false;
       });
-
-      debugPrint('Today moods: $todayMoods');
-
-      debugPrint('Daily Mood Score: $wellnessScore');
-    } catch (e) {
-      debugPrint('Daily Mood Score error: $e');
-
-      if (!mounted || id != _accountId || request != _moodRequest) {
-        return;
-      }
-
+    } catch (_) {
+      if (!isCurrent()) return;
       setState(() {
         todayMoods = [];
         mood = null;
         wellnessScore = null;
+        _moodLoading = false;
+        _moodLoadFailed = true;
       });
     }
   }
@@ -342,6 +329,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   // DAILY MOOD SCORE TITLE
 
   String wellnessTitle() {
+    if (_moodLoading) return 'Daily Mood Score\nLoading...';
+    if (_moodLoadFailed) return 'Daily Mood Score\nUnable to load';
     if (wellnessScore == null) {
       return 'Daily Mood Score\nNo Check-In Yet';
     }
@@ -407,6 +396,8 @@ class _DashboardScreenState extends State<DashboardScreen>
   // MOOD DESCRIPTION
 
   String moodNoteFor(String? m) {
+    if (_moodLoading) return 'Refreshing mood records';
+    if (_moodLoadFailed) return 'Tap here to retry';
     if (m == null) {
       return 'Tap Daily Check In to log your mood';
     }
@@ -444,7 +435,13 @@ class _DashboardScreenState extends State<DashboardScreen>
     final id = _accountId;
 
     try {
-      await showDailyCheckIn(context, wellnessScore: wellnessScore);
+      await showDailyCheckIn(
+        context,
+        wellnessScore: wellnessScore,
+        onSaved: () async {
+          if (mounted && id == _accountId) unawaited(loadTodayMood());
+        },
+      );
 
       if (!mounted || id != _accountId) {
         return;
@@ -461,7 +458,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       // Do not start another screening here.
       // Manual check-in does not open PAT.
     } catch (e) {
-      debugPrint('Daily check-in failed: $e');
+      debugPrint('Daily check-in failed');
 
       if (mounted && id == _accountId) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -668,6 +665,7 @@ class _DashboardScreenState extends State<DashboardScreen>
       child: InkWell(
         borderRadius: BorderRadius.circular(20),
         onTap: () {
+          if (_moodLoadFailed) loadTodayMood();
           // TODO: Open mood details screen.
         },
         child: Padding(
@@ -703,7 +701,7 @@ class _DashboardScreenState extends State<DashboardScreen>
                     const SizedBox(height: 2),
 
                     Text(
-                      mood ?? 'NO CHECK-IN YET',
+                      _moodLoading ? 'LOADING...' : _moodLoadFailed ? 'UNAVAILABLE' : (mood ?? 'NO CHECK-IN YET'),
                       style: TextStyle(
                         fontSize: mood == null ? 16 : 20,
                         fontWeight: FontWeight.w700,
@@ -747,7 +745,7 @@ class _DashboardScreenState extends State<DashboardScreen>
 
         final selectedMood = visibleMoods[index];
 
-        final score = moodScores[selectedMood] ?? 0;
+        final score = MoodScoreService.scoreForMood(selectedMood) ?? 0;
 
         final height = 16.0 + (score / 100) * 24.0;
 

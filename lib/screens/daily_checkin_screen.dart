@@ -35,6 +35,7 @@ class DailyCheckInResult {
 Future<String?> showDailyCheckIn(
   BuildContext context, {
   required int? wellnessScore,
+  Future<void> Function()? onSaved,
 }) async {
   if (_checkInFlowActive) return null;
 
@@ -91,6 +92,17 @@ Future<String?> showDailyCheckIn(
 
     // Mood is already saved.
     // Four-hour cooldown has already started.
+
+    // Refresh the dashboard without changing the saved screening flow.
+    try {
+      await onSaved?.call();
+    } catch (_) {
+      // A refresh failure must not prevent screening.
+    }
+    if (!context.mounted) return mood;
+    if (Supabase.instance.client.auth.currentUser?.id != accountId) {
+      return null;
+    }
 
     // 3. Calm and Okay do not require screening.
 

@@ -228,4 +228,21 @@ class MoodService {
       return null;
     }
   }
+  // Read only the signed-in student's records within a local date range.
+  static Future<List<Map<String, dynamic>>> checkInsBetween(
+    DateTime start, DateTime end,
+  ) async {
+    final user = _db.auth.currentUser;
+    if (user == null) throw StateError('Not logged in');
+    final rows = await _db.from('mood_checkins')
+        .select('mood, created_at')
+        .eq('student_id', user.id)
+        .gte('created_at', start.toUtc().toIso8601String())
+        .lt('created_at', end.toUtc().toIso8601String())
+        .order('created_at');
+    if (_db.auth.currentUser?.id != user.id) {
+      throw StateError('Account changed');
+    }
+    return List<Map<String, dynamic>>.from(rows);
+  }
 }

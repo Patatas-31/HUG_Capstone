@@ -29,7 +29,7 @@ class _MainShellState extends State<MainShell> {
     // The screens that the tabs switch between
     final List<Widget> pages = [
       DashboardScreen(userName: widget.userName),
-      const InsightsScreen(),
+      InsightsScreen(isActive: selectedTab == 1),
       WellnessScreen(
         userName: widget.userName,
         // "View OCPS contact details" -> go to the Profile tab

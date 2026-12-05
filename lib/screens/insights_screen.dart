@@ -1,51 +1,152 @@
 // Hug - Insights screen (mood tracker, summary and mood calendar)
 
+import 'dart:async';
 import 'dart:math';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../services/mood_service.dart';
+import '../services/mood_score_service.dart';
 import 'package:material_ui/material_ui.dart';
 import '../constants/colors.dart';
 
-class InsightsScreen extends StatelessWidget {
-  const InsightsScreen({super.key});
+class InsightsScreen extends StatefulWidget {
+  final bool isActive;
+  const InsightsScreen({super.key, this.isActive = true});
 
-  // ---------------------------------------------------
-  // SAMPLE DATA (TODO: replace with backend data)
-  // ---------------------------------------------------
-  // Text shown under "Mood Tracker"
-  static const String weekRange = 'Oct 25 - 31, 2026';
+  @override
+  State<InsightsScreen> createState() => _InsightsScreenState();
+}
 
-  // Day labels under the bars
-  static const List<String> weekLabels = [
-    '25', '26', '27', '28', '29', '30', '31',
-  ];
+class _InsightsScreenState extends State<InsightsScreen>
+    with WidgetsBindingObserver {
+  static const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  static DateTime day(DateTime d) => DateTime(d.year, d.month, d.day);
+  static DateTime shift(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
+  static DateTime monday(DateTime d) => shift(day(d), 1 - d.weekday);
+  late DateTime week = monday(DateTime.now());
+  late DateTime month = DateTime(DateTime.now().year, DateTime.now().month);
+  Map<DateTime, List<String>> records = {};
+  bool loading = false;
+  bool failed = false;
+  int request = 0;
+  int highlightedBar = -1;
+  String? owner;
+  StreamSubscription<AuthState>? auth;
+  Timer? timer;
+  DateTime lastDay = day(DateTime.now());
 
-  // Bar heights from 0.0 (short) to 1.0 (tallest)
-  static const List<double> weekValues = [
-    0.28, 0.12, 0.45, 1.0, 0.5, 0.75, 0.12,
-  ];
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    owner = Supabase.instance.client.auth.currentUser?.id;
+    auth = Supabase.instance.client.auth.onAuthStateChange.listen((event) {
+      final id = event.session?.user.id;
+      if (!mounted || id == owner) return;
+      request++;
+      setState(() {
+        owner = id;
+        records = {};
+        loading = false;
+        failed = false;
+        week = monday(DateTime.now());
+        month = DateTime(DateTime.now().year, DateTime.now().month);
+        highlightedBar = -1;
+      });
+      if (widget.isActive) refresh();
+    });
+    timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (widget.isActive && day(DateTime.now()) != lastDay) refresh();
+    });
+    if (widget.isActive) refresh();
+  }
 
-  // Which bar is highlighted and the label above it
-  static const int highlightedBar = 2;
-  static const String highlightedLabel = 'Okay';
+  @override
+  void didUpdateWidget(covariant InsightsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.isActive && !oldWidget.isActive) refresh();
+  }
 
-  // Summary card
-  static const int checkIns = 10;
-  static const String averageMood = 'Calm (Average Mood)';
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && widget.isActive) refresh();
+  }
 
-  // Calendar month to show
-  static const int calendarYear = 2026;
-  static const int calendarMonth = 10;
-  static const String calendarTitle = 'October 2026';
+  @override
+  void dispose() {
+    timer?.cancel();
+    auth?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
 
-  // Mood per day: 1 = very bad ... 5 = very good (days with no data stay gray)
-  static const Map<int, int> calendarMoods = {
-    25: 3,
-    26: 4,
-    27: 3,
-    28: 5,
-    29: 4,
-    30: 5,
-    31: 4,
-  };
+  Future<void> refresh() async {
+    if (!mounted) return;
+    final id = Supabase.instance.client.auth.currentUser?.id;
+    final token = ++request;
+    final today = day(DateTime.now());
+    final previousDay = lastDay;
+    setState(() {
+      if (week == monday(previousDay)) week = monday(today);
+      if (month == DateTime(previousDay.year, previousDay.month)) {
+        month = DateTime(today.year, today.month);
+      }
+      lastDay = today;
+      records = {};
+      loading = id != null;
+      failed = false;
+    });
+    if (id == null) return;
+    final selectedWeek = week;
+    final selectedMonth = month;
+    try {
+      final weekEnd = shift(selectedWeek, 7);
+      final monthEnd = DateTime(selectedMonth.year, selectedMonth.month + 1);
+      // Two bounded queries avoid fetching intervening months.
+      final batches = await Future.wait([
+        MoodService.checkInsBetween(selectedWeek, weekEnd),
+        MoodService.checkInsBetween(selectedMonth, monthEnd),
+      ]);
+      final grouped = <DateTime, List<String>>{};
+      for (int i = 0; i < batches.length; i++) {
+        for (final row in batches[i]) {
+          final date = day(DateTime.parse(row['created_at'] as String).toLocal());
+          // The week query already contains overlapping days.
+          if (i == 1 && !date.isBefore(selectedWeek) && date.isBefore(weekEnd)) continue;
+          final mood = row['mood'] as String;
+          if (MoodScoreService.scoreForMood(mood) == null) continue;
+          grouped.putIfAbsent(date, () => []).add(mood);
+        }
+      }
+      if (!mounted || token != request || id != Supabase.instance.client.auth.currentUser?.id) return;
+      setState(() { records = grouped; loading = false; });
+    } catch (_) {
+      if (!mounted || token != request || id != Supabase.instance.client.auth.currentUser?.id) return;
+      setState(() { records = {}; loading = false; failed = true; });
+    }
+  }
+
+  int? score(DateTime date) => MoodScoreService.calculateDailyScore(records[date] ?? []);
+  List<String> get weeklyMoods => [for (int i = 0; i < 7; i++) ...?records[shift(week, i)]];
+  String get weekRange {
+    final end = shift(week, 6);
+    return '${months[week.month - 1]} ${week.day}, ${week.year} - '
+        '${months[end.month - 1]} ${end.day}, ${end.year}';
+  }
+  int get calendarYear => month.year;
+  int get calendarMonth => month.month;
+  String get calendarTitle => '${months[month.month - 1]} ${month.year}';
+  int get checkIns => weeklyMoods.length;
+  int? get averageScore => MoodScoreService.calculateDailyScore(weeklyMoods);
+  String get averageMood => averageScore == null ? 'No check-ins this week' : 'Average mood score: $averageScore/100';
+
+  Widget periodNav(String title, VoidCallback previous, VoidCallback? next) => Row(
+    children: [
+      IconButton(onPressed: previous, icon: const Icon(Icons.chevron_left), tooltip: 'Previous period'),
+      Expanded(child: Text(title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 13, color: Colors.black87))),
+      IconButton(onPressed: next, icon: const Icon(Icons.chevron_right), tooltip: 'Next period'),
+    ],
+  );
 
   // Colors only used in this screen
   static const Color kBackground = Color(0xFFF4F4F4);
@@ -76,6 +177,8 @@ class InsightsScreen extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 18),
+              if (loading) const LinearProgressIndicator(),
+              if (failed) TextButton(onPressed: refresh, child: const Text('Unable to load mood records. Retry')),
               buildCard(title: 'Mood Tracker', child: buildMoodTracker()),
               const SizedBox(height: 16),
               buildSummaryCard(),
@@ -132,10 +235,13 @@ class InsightsScreen extends StatelessWidget {
   Widget buildMoodTracker() {
     return Column(
       children: [
-        const Text(
-          weekRange,
-          style: TextStyle(fontSize: 13, color: Colors.black87),
-        ),
+        periodNav(weekRange, () {
+          setState(() { week = shift(week, -7); highlightedBar = -1; });
+          refresh();
+        }, week.isBefore(monday(DateTime.now())) ? () {
+          setState(() { week = shift(week, 7); highlightedBar = -1; });
+          refresh();
+        } : null),
         const SizedBox(height: 16),
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -171,7 +277,7 @@ class InsightsScreen extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  for (int i = 0; i < weekValues.length; i++) buildBar(i),
+                  for (int i = 0; i < 7; i++) buildBar(i),
                 ],
               ),
             ),
@@ -183,36 +289,41 @@ class InsightsScreen extends StatelessWidget {
 
   // One bar with its day label (and a small note above if highlighted)
   Widget buildBar(int index) {
+    final date = shift(week, index);
+    final value = score(date);
     final bool highlighted = index == highlightedBar;
 
-    return SizedBox(
+    return GestureDetector(
+      onTap: () => setState(() => highlightedBar = index),
+      child: SizedBox(
       width: 24,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
           // Small label above the highlighted bar
           if (highlighted)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 2),
+            Padding(
+              padding: const EdgeInsets.only(bottom: 2),
               child: Text(
-                highlightedLabel,
-                style: TextStyle(fontSize: 8, color: Colors.black54),
+                value?.toString() ?? "--",
+                style: const TextStyle(fontSize: 8, color: Colors.black54),
               ),
             ),
           Container(
             width: 24,
-            height: maxBarHeight * weekValues[index],
+            height: value == null ? 8 : maxBarHeight * value / 100,
             decoration: BoxDecoration(
-              color: highlighted ? kBarDark : kBarLight,
+              color: value == null ? kEmptyDay : highlighted ? kBarDark : kBarLight,
               borderRadius: BorderRadius.circular(12),
             ),
           ),
           const SizedBox(height: 6),
           Text(
-            weekLabels[index],
+            '${date.day}',
             style: const TextStyle(fontSize: 11, color: Colors.black54),
           ),
         ],
+      ),
       ),
     );
   }
@@ -242,17 +353,17 @@ class InsightsScreen extends StatelessWidget {
                     color: kStarYellow,
                   ),
                 ),
-                const Text(
-                  '$checkIns Check-ins',
-                  style: TextStyle(
+                Text(
+                  loading || failed ? '-- Check-ins' : '$checkIns Check-ins',
+                  style: const TextStyle(
                     fontSize: 28,
                     fontWeight: FontWeight.w700,
                     color: Colors.white,
                   ),
                 ),
-                const Text(
-                  averageMood,
-                  style: TextStyle(fontSize: 12, color: Colors.white),
+                Text(
+                  loading ? 'Loading...' : failed ? 'Data unavailable' : averageMood,
+                  style: const TextStyle(fontSize: 12, color: Colors.white),
                 ),
               ],
             ),
@@ -261,7 +372,7 @@ class InsightsScreen extends StatelessWidget {
           const SizedBox(
             width: 56,
             height: 56,
-            child: CustomPaint(painter: MoodSmilePainter()),
+            child: Icon(Icons.bar_chart, size: 44, color: Colors.white),
           ),
         ],
       ),
@@ -297,10 +408,13 @@ class InsightsScreen extends StatelessWidget {
 
     return Column(
       children: [
-        const Text(
-          calendarTitle,
-          style: TextStyle(fontSize: 13, color: Colors.black87),
-        ),
+        periodNav(calendarTitle, () {
+          setState(() => month = DateTime(month.year, month.month - 1));
+          refresh();
+        }, month.isBefore(DateTime(DateTime.now().year, DateTime.now().month)) ? () {
+          setState(() => month = DateTime(month.year, month.month + 1));
+          refresh();
+        } : null),
         const SizedBox(height: 12),
         // Weekday names
         Row(
@@ -322,13 +436,15 @@ class InsightsScreen extends StatelessWidget {
         ),
         const SizedBox(height: 6),
         ...rows,
+        const SizedBox(height: 8),
+        const Text('Gray: no data • Red to green: lower to higher score', style: TextStyle(fontSize: 10, color: Colors.black54)),
       ],
     );
   }
 
   // One day: number on top and a colored square below
   Widget buildDayCell(int day) {
-    final int? mood = calendarMoods[day];
+    final int? mood = score(DateTime(calendarYear, calendarMonth, day));
 
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 3),
@@ -342,7 +458,7 @@ class InsightsScreen extends StatelessWidget {
           Container(
             height: 26,
             decoration: BoxDecoration(
-              color: moodColor(mood),
+              color: moodColor(mood == null ? null : ((mood - 1) ~/ 20 + 1)),
               borderRadius: BorderRadius.circular(4),
             ),
           ),
