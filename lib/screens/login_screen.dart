@@ -1,7 +1,9 @@
 // Hug - Log in screen
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../constants/colors.dart';
 import '../widgets/collaboration_footer.dart';
@@ -11,8 +13,10 @@ import 'welcome_screen.dart';
 import 'forgot_password_screen.dart';
 import '../services/auth_service.dart';
 
-// Turns everything the user types into CAPITAL letters.
-// We use this on the student number so "mn" becomes "MN".
+// =====================================================
+// UPPERCASE TEXT FORMATTER
+// =====================================================
+
 class UpperCaseTextFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
@@ -22,6 +26,10 @@ class UpperCaseTextFormatter extends TextInputFormatter {
     return newValue.copyWith(text: newValue.text.toUpperCase());
   }
 }
+
+// =====================================================
+// LOGIN SCREEN
+// =====================================================
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -34,91 +42,214 @@ class _LoginScreenState extends State<LoginScreen> {
   // ---------------------------------------------------
   // TEXT BOXES AND FOCUS
   // ---------------------------------------------------
-  // Text boxes: these hold what the user types
+
   final TextEditingController studentNumberController = TextEditingController();
+
   final TextEditingController passwordController = TextEditingController();
 
-  // Focus nodes: we use these to jump to the first box that has an error
   final FocusNode studentNumberFocus = FocusNode();
   final FocusNode passwordFocus = FocusNode();
 
-  // true = password is hidden, false = password is shown
   bool hidePassword = true;
-
-  // "Remember me" checkbox state
   bool rememberMe = false;
-
-  // true = the Log in button was pressed at least once.
-  // After that, the errors update live while the user types.
   bool submitted = false;
-
-  // true = we are waiting for the server to check the login
   bool isLoggingIn = false;
+  bool isLoadingRememberMe = true;
+  bool isUpdatingRememberMe = false;
+
+  // ---------------------------------------------------
+  // REMEMBER ME STORAGE KEY
+  // ---------------------------------------------------
+
+  static const String _rememberKey = 'hug_remembered_student_number';
 
   // ---------------------------------------------------
   // VALIDATION SETTINGS
   // ---------------------------------------------------
-  // Red error message under each box (null = no error)
+
   String? studentNumberError;
   String? passwordError;
-
-  // Red message for a wrong login (shown above the Log in button)
   String? loginError;
 
-  // Message to show when checkLogin fails
   String loginFailMessage = 'Wrong student number or password.';
 
-  // Student number format: 2024-13242-MN-0
-  // (4 numbers - 5 numbers - 2 letters - 1 number)
   final RegExp studentNumberPattern = RegExp(r'^\d{4}-\d{5}-[A-Za-z]{2}-\d$');
 
-  // Maximum lengths
   final int maxStudentNumberLength = 15;
   final int maxPasswordLength = 64;
 
   // ---------------------------------------------------
-  // ONE CHECK PER BOX
+  // INITIALIZE LOGIN SCREEN
   // ---------------------------------------------------
 
-  // Student number check
+  @override
+  void initState() {
+    super.initState();
+
+    // Load the saved student number when the
+    // login screen opens.
+    _loadRememberedStudentNumber();
+  }
+
+  // ---------------------------------------------------
+  // LOAD REMEMBERED STUDENT NUMBER
+  // ---------------------------------------------------
+
+  Future<void> _loadRememberedStudentNumber() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+
+      final String? savedNumber = prefs.getString(_rememberKey);
+
+      if (!mounted) return;
+
+      if (savedNumber != null &&
+          savedNumber.isNotEmpty &&
+          studentNumberPattern.hasMatch(savedNumber)) {
+        setState(() {
+          studentNumberController.text = savedNumber;
+          rememberMe = true;
+        });
+      }
+    } catch (_) {
+      debugPrint('HUG: Could not load remembered student number.');
+    } finally {
+      if (mounted) {
+        setState(() {
+          isLoadingRememberMe = false;
+        });
+      }
+    }
+  }
+
+  // ---------------------------------------------------
+  // SAVE REMEMBERED STUDENT NUMBER
+  // ---------------------------------------------------
+
+  Future<void> _saveRememberedStudentNumber(
+    String studentNumber,
+    bool shouldRemember,
+  ) async {
+    final prefs = await SharedPreferences.getInstance();
+
+    if (shouldRemember) {
+      final bool saved = await prefs.setString(
+        _rememberKey,
+        studentNumber.trim().toUpperCase(),
+      );
+
+      if (!saved) {
+        throw StateError('Could not save remembered student number.');
+      }
+    } else {
+      final bool removed = await prefs.remove(_rememberKey);
+
+      if (!removed) {
+        throw StateError('Could not remove remembered student number.');
+      }
+    }
+  }
+
+  // ---------------------------------------------------
+  // REMEMBER ME CHECKBOX
+  // ---------------------------------------------------
+
+  Future<void> _toggleRememberMe() async {
+    if (isLoggingIn || isLoadingRememberMe || isUpdatingRememberMe) {
+      return;
+    }
+
+    final bool previousValue = rememberMe;
+
+    setState(() {
+      rememberMe = !rememberMe;
+      isUpdatingRememberMe = true;
+    });
+
+    try {
+      // Remove the saved student number immediately
+      // when Remember me is unchecked.
+      if (!rememberMe) {
+        final prefs = await SharedPreferences.getInstance();
+
+        final bool removed = await prefs.remove(_rememberKey);
+
+        if (!removed) {
+          throw StateError('Could not remove remembered student number.');
+        }
+      }
+
+      // When checked, the student number will only
+      // be saved after successful authentication.
+    } catch (_) {
+      if (!mounted) return;
+
+      setState(() {
+        rememberMe = previousValue;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not update Remember me. '
+            'Please try again.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          isUpdatingRememberMe = false;
+        });
+      }
+    }
+  }
+
+  // ---------------------------------------------------
+  // STUDENT NUMBER VALIDATION
+  // ---------------------------------------------------
+
   String? validateStudentNumber() {
     final String value = studentNumberController.text.trim();
+
     if (value.isEmpty) {
       return 'Student number is required.';
     }
+
     if (!studentNumberPattern.hasMatch(value)) {
       return 'Wrong format. Example: 2024-13242-MN-0';
     }
+
     return null;
   }
 
-  // Password check.
-  // On Log in we only check that it is not empty. We do NOT show the
-  // password rules here, because that would give hints to attackers.
+  // ---------------------------------------------------
+  // PASSWORD VALIDATION
+  // ---------------------------------------------------
+
   String? validatePassword() {
     if (passwordController.text.isEmpty) {
       return 'Password is required.';
     }
+
     return null;
   }
 
   // ---------------------------------------------------
-  // CHECK THE WHOLE FORM
+  // VALIDATE THE WHOLE FORM
   // ---------------------------------------------------
 
-  // Checks every box. Returns true only if everything is correct.
   bool validateForm() {
     final String? studentError = validateStudentNumber();
+
     final String? createError = validatePassword();
 
-    // Show all the errors at once
     setState(() {
       studentNumberError = studentError;
       passwordError = createError;
       loginError = null;
     });
 
-    // Go to the first box (from top to bottom) that has an error
     if (studentError != null) {
       focusOn(studentNumberFocus);
     } else if (createError != null) {
@@ -128,25 +259,34 @@ class _LoginScreenState extends State<LoginScreen> {
     return studentError == null && createError == null;
   }
 
-  // Runs while the user types. It only works after Log in was pressed once,
-  // so the user does not see errors before they finish typing.
+  // ---------------------------------------------------
+  // LIVE ERROR VALIDATION
+  // ---------------------------------------------------
+
   void refreshErrors() {
     if (!submitted) return;
+
     setState(() {
       studentNumberError = validateStudentNumber();
+
       passwordError = validatePassword();
-      // The "wrong login" message goes away when the user edits a box
+
       loginError = null;
     });
   }
 
-  // Moves the cursor to a box and scrolls the screen so it is visible
+  // ---------------------------------------------------
+  // FOCUS ON INVALID FIELD
+  // ---------------------------------------------------
+
   void focusOn(FocusNode node) {
-    // Wait one frame so the new error texts are already drawn
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+
       node.requestFocus();
+
       final BuildContext? boxContext = node.context;
+
       if (boxContext != null) {
         Scrollable.ensureVisible(
           boxContext,
@@ -158,24 +298,29 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   // ---------------------------------------------------
-  // LOGIN CHECK (BACKEND)
+  // LOGIN CHECK (SUPABASE BACKEND)
   // ---------------------------------------------------
-  // 1. Find the email that belongs to the student number
-  //    (Supabase function: email_for_student_number)
-  // 2. Sign in with that email and the password
+
   Future<bool> checkLogin(String studentNumber, String password) async {
-    // Default: same message for wrong student number or wrong password
     loginFailMessage = 'Wrong student number or password.';
+
     try {
+      // Find the email belonging to the registered
+      // student number using the existing RPC function.
       final dynamic result = await Supabase.instance.client.rpc(
         'email_for_student_number',
         params: {'sn': studentNumber},
       );
-      final String? email = result as String?;
-      debugPrint('HUG step 1 - email found: $email');
-      if (email == null || email.isEmpty) return false;
 
+      final String? email = result as String?;
+
+      if (email == null || email.isEmpty) {
+        return false;
+      }
+
+      // Authenticate using the existing AuthService.
       final authService = AuthService();
+
       return await authService.signInWithEmail(
         email: email,
         password: password,
@@ -184,59 +329,106 @@ class _LoginScreenState extends State<LoginScreen> {
     } on AuthException catch (error) {
       if (error.code == 'email_not_confirmed' ||
           error.message.toLowerCase().contains('email not confirmed')) {
-        loginFailMessage = 'Your email is not verified yet. Check your inbox for the 6-digit code.';
+        loginFailMessage =
+            'Your email is not verified yet. '
+            'Check your inbox for the 6-digit code.';
       }
-      debugPrint('HUG authentication failed: $error');
+
+      debugPrint('HUG authentication failed.');
+
       return false;
-    } catch (error) {
-      debugPrint('HUG authentication failed: $error');
+    } catch (_) {
+      debugPrint('HUG authentication failed.');
+
       return false;
     }
   }
 
-  // Runs when the Log in button is pressed
+  // ---------------------------------------------------
+  // HANDLE LOGIN
+  // ---------------------------------------------------
+
   Future<void> handleLogin() async {
-    // From now on, errors update live while typing
+    if (isLoggingIn || isLoadingRememberMe || isUpdatingRememberMe) {
+      return;
+    }
+
     submitted = true;
 
-    // Check all the boxes first.
-    // If something is wrong, stop here and show errors.
+    // Validate the fields before contacting Supabase.
     if (!validateForm()) return;
 
-    // Make the student number uppercase and remove extra spaces
-    studentNumberController.text = studentNumberController.text
+    // Normalize the student number.
+    final String studentNumber = studentNumberController.text
         .trim()
         .toUpperCase();
 
-    // Ask the backend if the login is correct
+    studentNumberController.text = studentNumber;
+
+    final String password = passwordController.text;
+
+    final bool shouldRemember = rememberMe;
+
+    FocusScope.of(context).unfocus();
+
     setState(() {
       isLoggingIn = true;
+      loginError = null;
     });
-    final bool success = await checkLogin(
-      studentNumberController.text,
-      passwordController.text,
-    );
 
-    // The screen may be closed while we waited
-    if (!mounted) return;
+    // Verify the registered student account.
+    final bool success = await checkLogin(studentNumber, password);
 
     if (!success) {
-      // We do not say which one is wrong (student number or password)
+      if (!mounted) return;
+
       setState(() {
         isLoggingIn = false;
         loginError = loginFailMessage;
       });
+
       return;
     }
 
+    // -------------------------------------------------
+    // REMEMBER ME
+    // Save only after successful authentication.
+    // Passwords are NEVER saved in SharedPreferences.
+    // -------------------------------------------------
+
+    bool rememberSaveFailed = false;
+
+    try {
+      await _saveRememberedStudentNumber(studentNumber, shouldRemember);
+    } catch (_) {
+      // A local storage error should not prevent
+      // a successfully authenticated user from logging in.
+      rememberSaveFailed = true;
+
+      debugPrint('HUG: Could not save Remember me preference.');
+    }
+
+    if (!mounted) return;
+
+    passwordController.clear();
+
     setState(() {
       isLoggingIn = false;
+      hidePassword = true;
     });
 
-    // TODO: if rememberMe is true, save the login here.
-    // pushAndRemoveUntil clears the old screens,
-    // so back does not return to Log in.
-    // MainShell holds the bottom bar and the Home / Insights tabs.
+    if (rememberSaveFailed) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Logged in successfully, but Remember me '
+            'could not be updated.',
+          ),
+        ),
+      );
+    }
+
+    // Navigate to the existing HUG MainShell.
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (context) => const MainShell()),
@@ -245,14 +437,14 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   // ---------------------------------------------------
-  // WIDGET HELPERS
+  // ERROR MESSAGE WIDGET
   // ---------------------------------------------------
 
-  // Small red text shown under a box when it has an error
   Widget buildError(String? message) {
     if (message == null) {
       return const SizedBox.shrink();
     }
+
     return Padding(
       padding: const EdgeInsets.only(left: 16, top: 6),
       child: Text(
@@ -262,17 +454,25 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  // ---------------------------------------------------
+  // DISPOSE CONTROLLERS
+  // ---------------------------------------------------
+
   @override
   void dispose() {
-    // Free the memory used by the text boxes and focus nodes
     studentNumberController.dispose();
     passwordController.dispose();
+
     studentNumberFocus.dispose();
     passwordFocus.dispose();
+
     super.dispose();
   }
 
-  // Builds one grey rounded text box (used for both fields)
+  // ---------------------------------------------------
+  // TEXT FIELD WIDGET
+  // ---------------------------------------------------
+
   Widget buildField({
     required TextEditingController controller,
     required FocusNode focusNode,
@@ -283,31 +483,49 @@ class _LoginScreenState extends State<LoginScreen> {
     TextInputType keyboardType = TextInputType.text,
     TextCapitalization capitalization = TextCapitalization.none,
     List<TextInputFormatter>? formatters,
+    bool isPassword = false,
   }) {
     return TextField(
       controller: controller,
       focusNode: focusNode,
+
+      enabled: !isLoggingIn && !isLoadingRememberMe,
+
       obscureText: obscure,
+
       keyboardType: keyboardType,
+
       textCapitalization: capitalization,
+
       inputFormatters: formatters,
-      // Passwords should not be auto-corrected or suggested
-      autocorrect: !obscure,
-      enableSuggestions: !obscure,
-      // Check this box again every time the user types
+
+      // Do not autocorrect or suggest passwords,
+      // even when the password is visible.
+      autocorrect: !isPassword,
+      enableSuggestions: !isPassword,
+
       onChanged: (String value) {
         refreshErrors();
       },
+
       cursorColor: kCoral,
+
       style: const TextStyle(fontSize: 14, color: Colors.black87),
+
       decoration: InputDecoration(
         hintText: hint,
+
         hintStyle: const TextStyle(fontSize: 14, color: Color(0xFFBDBDBD)),
+
         filled: true,
         fillColor: kButtonGrey,
+
         prefixIcon: Icon(icon, color: Colors.black54, size: 24),
+
         suffixIcon: suffix,
+
         contentPadding: const EdgeInsets.symmetric(vertical: 14),
+
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(30),
           borderSide: BorderSide.none,
@@ -316,47 +534,98 @@ class _LoginScreenState extends State<LoginScreen> {
     );
   }
 
+  // ---------------------------------------------------
+  // REMEMBER ME WIDGET
+  // ---------------------------------------------------
+
+  Widget buildRememberMe() {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+
+      onTap: isLoggingIn || isLoadingRememberMe || isUpdatingRememberMe
+          ? null
+          : _toggleRememberMe,
+
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 20,
+            height: 20,
+
+            decoration: BoxDecoration(
+              color: rememberMe ? kCoral : Colors.white,
+
+              border: Border.all(color: kCoral, width: 2),
+
+              borderRadius: BorderRadius.circular(3),
+            ),
+
+            child: rememberMe
+                ? const Icon(Icons.check, size: 14, color: Colors.white)
+                : null,
+          ),
+
+          const SizedBox(width: 8),
+
+          const Text(
+            'Remember me',
+            style: TextStyle(fontSize: 14, color: Colors.black87),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------------------------------------------
+  // LOGIN SCREEN UI
+  // ---------------------------------------------------
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
+
       body: SafeArea(
         child: Column(
           children: [
-            // The form can scroll when the keyboard is open
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.symmetric(horizontal: 24),
+
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+
                   children: [
                     const SizedBox(height: 16),
 
-                    // Back arrow
+                    // BACK ARROW
                     GestureDetector(
-                      onTap: () {
-                        if (Navigator.canPop(context)) {
-                          Navigator.pop(context);
-                        } else {
-                          // Nothing to go back to (for example after log out),
-                          // so go to the Welcome screen
-                          Navigator.pushReplacement(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => const WelcomeScreen(),
-                            ),
-                          );
-                        }
-                      },
+                      onTap: isLoggingIn
+                          ? null
+                          : () {
+                              if (Navigator.canPop(context)) {
+                                Navigator.pop(context);
+                              } else {
+                                Navigator.pushReplacement(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (context) => const WelcomeScreen(),
+                                  ),
+                                );
+                              }
+                            },
+
                       child: const Icon(
                         Icons.arrow_back,
                         color: Colors.black,
                         size: 26,
                       ),
                     ),
+
                     const SizedBox(height: 22),
 
-                    // Title
+                    // TITLE
                     const Text(
                       'Log in',
                       style: TextStyle(
@@ -365,9 +634,10 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: Colors.black,
                       ),
                     ),
+
                     const SizedBox(height: 22),
 
-                    // Student number
+                    // STUDENT NUMBER LABEL
                     const Text(
                       'Student Number',
                       style: TextStyle(
@@ -376,30 +646,36 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: Colors.black,
                       ),
                     ),
+
                     const SizedBox(height: 8),
+
+                    // STUDENT NUMBER FIELD
                     buildField(
                       controller: studentNumberController,
                       focusNode: studentNumberFocus,
                       hint: 'Student Number',
                       icon: Icons.numbers,
-                      // Show capital letters on the keyboard
+
                       capitalization: TextCapitalization.characters,
+
                       formatters: [
-                        // Only numbers, letters and hyphen
                         FilteringTextInputFormatter.allow(
                           RegExp(r'[0-9A-Za-z-]'),
                         ),
-                        // Make letters uppercase while typing
+
                         UpperCaseTextFormatter(),
+
                         LengthLimitingTextInputFormatter(
                           maxStudentNumberLength,
                         ),
                       ],
                     ),
+
                     buildError(studentNumberError),
+
                     const SizedBox(height: 18),
 
-                    // Password
+                    // PASSWORD LABEL
                     const Text(
                       'Password',
                       style: TextStyle(
@@ -408,70 +684,100 @@ class _LoginScreenState extends State<LoginScreen> {
                         color: Colors.black,
                       ),
                     ),
+
                     const SizedBox(height: 8),
+
+                    // PASSWORD FIELD
                     buildField(
                       controller: passwordController,
                       focusNode: passwordFocus,
                       hint: 'Password',
                       icon: Icons.lock_outline,
+
                       obscure: hidePassword,
+                      isPassword: true,
+
+                      keyboardType: TextInputType.visiblePassword,
+
                       formatters: [
                         LengthLimitingTextInputFormatter(maxPasswordLength),
                       ],
-                      // Eye button: show or hide the password
+
                       suffix: IconButton(
-                        onPressed: () {
-                          setState(() {
-                            hidePassword = !hidePassword;
-                          });
-                        },
+                        tooltip: hidePassword
+                            ? 'Show password'
+                            : 'Hide password',
+
+                        onPressed: isLoggingIn
+                            ? null
+                            : () {
+                                setState(() {
+                                  hidePassword = !hidePassword;
+                                });
+                              },
+
                         icon: Icon(
                           hidePassword
                               ? Icons.visibility_off_outlined
                               : Icons.visibility_outlined,
+
                           color: Colors.black54,
                         ),
                       ),
                     ),
+
                     buildError(passwordError),
+
                     const SizedBox(height: 22),
 
-                    // Message for a wrong login (only shows when needed)
+                    // LOGIN ERROR MESSAGE
                     if (loginError != null) ...[
                       Center(
                         child: Text(
                           loginError!,
                           textAlign: TextAlign.center,
+
                           style: const TextStyle(
                             fontSize: 13,
                             color: Colors.red,
                           ),
                         ),
                       ),
+
                       const SizedBox(height: 12),
                     ],
 
-                    // Log in button
+                    // LOGIN BUTTON
                     Center(
                       child: SizedBox(
                         width: 290,
                         height: 42,
+
                         child: ElevatedButton(
-                          // Disabled while we wait for the server
-                          onPressed: isLoggingIn ? null : handleLogin,
+                          onPressed:
+                              isLoggingIn ||
+                                  isLoadingRememberMe ||
+                                  isUpdatingRememberMe
+                              ? null
+                              : handleLogin,
+
                           style: ElevatedButton.styleFrom(
                             backgroundColor: kCoral,
                             foregroundColor: Colors.white,
+
                             disabledBackgroundColor: kCoral,
                             disabledForegroundColor: Colors.white,
+
                             elevation: 0,
+
                             shape: const StadiumBorder(),
                           ),
+
                           child: isLoggingIn
-                              // Small spinner while logging in
                               ? const SizedBox(
                                   width: 20,
                                   height: 20,
+
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
                                     color: Colors.white,
@@ -479,6 +785,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 )
                               : const Text(
                                   'Log in',
+
                                   style: TextStyle(
                                     fontSize: 15,
                                     fontWeight: FontWeight.w700,
@@ -487,53 +794,32 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                     ),
+
                     const SizedBox(height: 16),
 
-                    // Remember me + Forgot password
+                    // REMEMBER ME + FORGOT PASSWORD
                     Row(
                       children: [
-                        // Custom checkbox: coral rounded square
-                        GestureDetector(
-                          onTap: () {
-                            setState(() {
-                              rememberMe = !rememberMe;
-                            });
-                          },
-                          child: Container(
-                            width: 20,
-                            height: 20,
-                            decoration: BoxDecoration(
-                              color: rememberMe ? kCoral : Colors.white,
-                              border: Border.all(color: kCoral, width: 2),
-                              borderRadius: BorderRadius.circular(3),
-                            ),
-                            child: rememberMe
-                                ? const Icon(
-                                    Icons.check,
-                                    size: 14,
-                                    color: Colors.white,
-                                  )
-                                : null,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        const Text(
-                          'Remember me',
-                          style: TextStyle(fontSize: 14, color: Colors.black87),
-                        ),
+                        buildRememberMe(),
+
                         const Spacer(),
+
                         GestureDetector(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (context) =>
-                                    const ForgotPasswordScreen(),
-                              ),
-                            );
-                          },
+                          onTap: isLoggingIn
+                              ? null
+                              : () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          const ForgotPasswordScreen(),
+                                    ),
+                                  );
+                                },
+
                           child: const Text(
                             'Forgot Password?',
+
                             style: TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w700,
@@ -543,33 +829,40 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ],
                     ),
+
                     const SizedBox(height: 18),
 
-                    // Link to Sign up
+                    // SIGN UP LINK
                     Center(
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
+
                         children: [
                           const Text(
                             "Don't have an account? ",
+
                             style: TextStyle(
                               fontSize: 14,
                               color: Colors.black87,
                             ),
                           ),
+
                           GestureDetector(
-                            onTap: () {
-                              // Swap this screen for the Sign up screen
-                              // (replace, so the screens do not pile up)
-                              Navigator.pushReplacement(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => const SignUpScreen(),
-                                ),
-                              );
-                            },
+                            onTap: isLoggingIn
+                                ? null
+                                : () {
+                                    Navigator.pushReplacement(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (context) =>
+                                            const SignUpScreen(),
+                                      ),
+                                    );
+                                  },
+
                             child: const Text(
                               'Sign Up',
+
                               style: TextStyle(
                                 fontSize: 14,
                                 fontWeight: FontWeight.w700,
@@ -585,7 +878,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ),
             ),
 
-            // Footer
+            // FOOTER
             const SizedBox(height: 12),
             const CollaborationFooter(),
             const SizedBox(height: 20),

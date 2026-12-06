@@ -7,14 +7,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/colors.dart';
 import '../services/auth_service.dart';
 import 'login_screen.dart';
+import 'notifications_screen.dart'; // The Notifications page
+import 'profile_pages.dart'; // The other pages opened by the menu
 
 class ProfileScreen extends StatefulWidget {
   final String userName;
 
-  const ProfileScreen({
-    super.key,
-    required this.userName,
-  });
+  const ProfileScreen({super.key, required this.userName});
   @override
   State<ProfileScreen> createState() => _ProfileScreenState();
 }
@@ -184,6 +183,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // Colors only used in this screen
   static const Color kBackground = Color(0xFFF4F4F4);
 
+  // Opens one of the pages from the menu
+  void openPage(BuildContext context, Widget page) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -332,37 +336,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
           buildMenuItem(
             icon: Icons.manage_accounts_outlined,
             label: 'Personal Information',
-            onTap: () {
-              // TODO: open the Personal Information screen here
-            },
+            onTap: () => openPage(context, const PersonalInformationScreen()),
           ),
           buildMenuItem(
             icon: Icons.notifications_none,
             label: 'Notifications',
-            onTap: () {
-              // TODO: open the Notifications screen here
-            },
+            onTap: () => openPage(context, const NotificationsScreen()),
           ),
           buildMenuItem(
             icon: Icons.settings_outlined,
             label: 'Account and Security',
-            onTap: () {
-              // TODO: open the Account and Security screen here
-            },
+            onTap: () => openPage(context, const AccountSecurityScreen()),
           ),
           buildMenuItem(
             icon: Icons.fact_check_outlined,
             label: 'Terms and Conditions',
-            onTap: () {
-              // TODO: open the Terms and Conditions screen here
-            },
+            onTap: () => openPage(context, const TermsScreen()),
           ),
           buildMenuItem(
             icon: Icons.verified_user_outlined,
             label: 'Privacy Policy',
-            onTap: () {
-              // TODO: open the Privacy Policy screen here
-            },
+            onTap: () => openPage(context, const PrivacyScreen()),
           ),
         ],
       ),
