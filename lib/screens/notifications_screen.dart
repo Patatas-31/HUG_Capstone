@@ -11,6 +11,8 @@ import '../constants/colors.dart';
 import '../services/background_trigger.dart';
 import '../services/health_service.dart';
 import 'chatbot_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -38,6 +40,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
   DateTime? _sleepTime; // newest sleep record
   DateTime? _lastCheck; // last time Hug checked the trigger
   List<PatCheckIn> _checkIns = [];
+  String? _reminderTitle;
+  String? _reminderBody;
+  DateTime? _reminderTime;
 
   @override
   void initState() {
@@ -88,6 +93,34 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
     final checkIns = await NotificationLog.load();
     final lastCheck = await NotificationLog.lastCheck();
+    
+    final studentId =
+      Supabase.instance.client.auth.currentUser?.id;
+
+    final prefs = await SharedPreferences.getInstance();
+
+    String? reminderTitle;
+    String? reminderBody;
+    DateTime? reminderTime;
+
+    if (studentId != null) {
+      reminderTitle =
+          prefs.getString('hug_reminder_title_$studentId');
+
+      reminderBody =
+          prefs.getString('hug_reminder_body_$studentId');
+
+      final savedTime =
+          prefs.getString('hug_reminder_time_$studentId');
+
+      if (savedTime != null) {
+        reminderTime = DateTime.tryParse(savedTime)?.toLocal();
+      }
+    }
+
+    if (Supabase.instance.client.auth.currentUser?.id != studentId) {
+      return;
+    }
 
     if (!mounted) return;
     setState(() {
@@ -97,6 +130,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       _sleepTime = sleep;
       _lastCheck = lastCheck;
       _checkIns = checkIns;
+      _reminderTitle = reminderTitle;
+      _reminderBody = reminderBody;
+      _reminderTime = reminderTime;
       _loading = false;
     });
   }
@@ -210,6 +246,9 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                       ),
                     ),
                     const SizedBox(height: 22),
+                    _sectionTitle('Daily Check-in Reminders'),
+                    _buildDailyCheckInReminder(),
+                    const SizedBox(height: 22),                    
                     _sectionTitle('Pat check-ins'),
                     if (_loading)
                       const Padding(
@@ -371,6 +410,96 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       ),
     );
   }
+
+  Widget _buildDailyCheckInReminder() {
+  final time = _reminderTime;
+
+  final bool isUpcoming =
+      time != null && time.isAfter(DateTime.now());
+
+  return Container(
+    width: double.infinity,
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(22),
+    ),
+    child: _loading
+        ? const Center(
+            child: Text('Loading...'),
+          )
+        : time == null
+            ? const Text(
+                'No Daily Check-in reminders yet. '
+                'Complete a Daily Check-in to schedule '
+                'your next reminder.',
+                style: TextStyle(
+                  fontSize: 12,
+                  color: Colors.black54,
+                ),
+              )
+            : Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: kChip,
+                    ),
+                    child: const Icon(
+                      Icons.notifications_active_outlined,
+                      size: 20,
+                      color: kCoral,
+                    ),
+                  ),
+
+                  const SizedBox(width: 12),
+
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment:
+                          CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          _reminderTitle ?? 'Daily Check-in',
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.black87,
+                          ),
+                        ),
+
+                        const SizedBox(height: 4),
+
+                        Text(
+                          _reminderBody ??
+                              'How are you feeling today?',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.black87,
+                          ),
+                        ),
+
+                        const SizedBox(height: 8),
+
+                        Text(
+                          '${isUpcoming ? 'Scheduled for' : 'Scheduled time passed'}: '
+                          '${_months[time.month - 1]} '
+                          '${time.day}, ${_clock(time)}',
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.black54,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+  );
+}
 
   // ---------------------------------------------------
   // PAT CHECK-INS

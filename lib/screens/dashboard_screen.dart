@@ -10,6 +10,8 @@ import '../services/health_service.dart';
 import '../services/mood_score_service.dart';
 import 'daily_checkin_screen.dart';
 import 'notifications_screen.dart';
+import '../services/background_trigger.dart';
+
 
 class DashboardScreen extends StatefulWidget {
   final String userName;
@@ -46,6 +48,35 @@ class _DashboardScreenState extends State<DashboardScreen>
 
   bool _checkInOpen = false;
   bool _refreshingVitals = false;
+  bool _reminderCallbackQueued = false;
+
+  void _handleDailyCheckInReminder() {
+    if (!mounted || _reminderCallbackQueued) return;
+
+    _reminderCallbackQueued = true;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _reminderCallbackQueued = false;
+
+      if (!mounted || _checkInOpen || _accountId == null) {
+        return;
+      }
+
+      if (Supabase.instance.client.auth.currentUser?.id != _accountId) {
+        return;
+      }
+
+      if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+        return;
+      }
+
+      if (HugBackground.consumeDailyCheckInRequest()) {
+        unawaited(openCheckIn());
+      }
+    });
+
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
 
   int _moodRequest = 0;
 
@@ -81,6 +112,10 @@ class _DashboardScreenState extends State<DashboardScreen>
     WidgetsBinding.instance.addObserver(this);
 
     _accountId = Supabase.instance.client.auth.currentUser?.id;
+
+    HugBackground.dailyCheckInRequests.addListener(_handleDailyCheckInReminder);
+
+    _handleDailyCheckInReminder();
 
     _lastMoodDate = todayText();
 
@@ -130,6 +165,8 @@ class _DashboardScreenState extends State<DashboardScreen>
       } else {
         setState(() {});
       }
+
+      _handleDailyCheckInReminder();
     });
   }
 
@@ -145,10 +182,12 @@ class _DashboardScreenState extends State<DashboardScreen>
 
     bool isCurrent() {
       final current = DateTime.now();
-      return mounted && id == _accountId &&
+      return mounted &&
+          id == _accountId &&
           id == Supabase.instance.client.auth.currentUser?.id &&
           request == _moodRequest &&
-          current.year == now.year && current.month == now.month &&
+          current.year == now.year &&
+          current.month == now.month &&
           current.day == now.day;
     }
 
@@ -313,11 +352,17 @@ class _DashboardScreenState extends State<DashboardScreen>
 
       _loadVitals();
       loadTodayMood();
+
+      _handleDailyCheckInReminder();
     }
   }
 
   @override
   void dispose() {
+    HugBackground.dailyCheckInRequests.removeListener(
+      _handleDailyCheckInReminder,
+    );
+
     _timer?.cancel();
     _auth?.cancel();
 
@@ -469,6 +514,10 @@ class _DashboardScreenState extends State<DashboardScreen>
       }
     } finally {
       _checkInOpen = false;
+
+      if (mounted) {
+        _handleDailyCheckInReminder();
+      }
     }
   }
 
@@ -701,8 +750,12 @@ class _DashboardScreenState extends State<DashboardScreen>
                     const SizedBox(height: 2),
 
                     Text(
-                      _moodLoading ? 'LOADING...' : _moodLoadFailed ? 'UNAVAILABLE' : (mood ?? 'NO CHECK-IN YET'),
-                      style: TextStyle(
+                      _moodLoading
+                          ? 'LOADING...'
+                          : _moodLoadFailed
+                          ? 'UNAVAILABLE'
+                          : (mood ?? 'NO CHECK-IN YET'),
+                        style: TextStyle(
                         fontSize: mood == null ? 16 : 20,
                         fontWeight: FontWeight.w700,
                         color: Colors.black,
