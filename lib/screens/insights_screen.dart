@@ -259,9 +259,18 @@ class _InsightsScreenState extends State<InsightsScreen>
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        Color(0xFF2EAA4A),
-                        Color(0xFFE0B341),
-                        Color(0xFFF0443C),
+                        Color(0xFF7CC9A0), // Calm
+                        kStarYellow,      // Okay
+                        Color(0xFFB7A9E0), // Anxious
+                        Color(0xFF7FA8D9), // Sad
+                        Color(0xFFF0443C), // Stressed
+                      ],
+                      stops: [
+                        0.0,
+                        0.25,
+                        0.50,
+                        0.75,
+                        1.0,
                       ],
                     ),
                   ),

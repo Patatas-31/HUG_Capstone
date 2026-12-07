@@ -20,6 +20,7 @@ import 'package:workmanager/workmanager.dart';
 import '../screens/chatbot_screen.dart';
 import 'trigger_runner.dart';
 import 'trigger_service.dart';
+import 'check_in_reminder_service.dart';
 
 // ---------------------------------------------------
 // TEST SWITCHES (set both to false before the real pilot)
@@ -151,24 +152,73 @@ class HugBackground {
 
   static final FlutterLocalNotificationsPlugin _notifications =
       FlutterLocalNotificationsPlugin();
+      
+  // Pending Daily Check-in notification.
+  static String? _pendingDailyCheckInPayload;
+
+  // Notifies the dashboard when a reminder is tapped.
+  static final ValueNotifier<int> dailyCheckInRequests =
+      ValueNotifier<int>(0);
+
+  static void _queueDailyCheckIn(String? payload) {
+    if (!CheckInReminderService.belongsToCurrentUser(payload)) {
+      return;
+    }
+
+    _pendingDailyCheckInPayload = payload;
+    dailyCheckInRequests.value++;
+  }
+
+  // Called by the dashboard when it is ready.
+  static bool consumeDailyCheckInRequest() {
+    final payload = _pendingDailyCheckInPayload;
+
+    _pendingDailyCheckInPayload = null;
+
+    return CheckInReminderService.belongsToCurrentUser(payload);
+  }
+
+  // Clear pending navigation on logout.
+  static void clearDailyCheckInRequest() {
+    _pendingDailyCheckInPayload = null;
+  }
 
   // ---------------------------------------------------------------
   // Setup (call once in main())
   // ---------------------------------------------------------------
   static Future<void> init() async {
+    CheckInReminderService.init();
+
     await Workmanager().initialize(hugCallbackDispatcher);
+
     await _initNotifications(withTapHandler: true);
   }
 
-  static Future<void> _initNotifications({bool withTapHandler = false}) async {
+  static Future<void> _initNotifications({
+    bool withTapHandler = false,
+  }) async {
     const settings = InitializationSettings(
-      android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+      android: AndroidInitializationSettings(
+        '@mipmap/ic_launcher',
+      ),
     );
+
     await _notifications.initialize(
       settings,
       onDidReceiveNotificationResponse: withTapHandler
           ? (NotificationResponse response) {
-              if (response.payload == _kPayload) _openPat();
+              final payload = response.payload;
+
+              // Existing Pat notification.
+              if (payload == _kPayload) {
+                _openPat();
+                return;
+              }
+
+              // Daily Check-in reminder.
+              if (CheckInReminderService.isReminderPayload(payload)) {
+                _queueDailyCheckIn(payload);
+              }
             }
           : null,
     );
@@ -258,12 +308,30 @@ class HugBackground {
 
   // App was closed and the notification opened it (call after runApp)
   static Future<void> handleLaunchFromNotification() async {
-    final details = await _notifications.getNotificationAppLaunchDetails();
-    final opened = details?.didNotificationLaunchApp ?? false;
-    if (opened && details?.notificationResponse?.payload == _kPayload) {
-      // Small wait so the first screen is ready
-      await Future<void>.delayed(const Duration(milliseconds: 1500));
+    final details =
+        await _notifications.getNotificationAppLaunchDetails();
+  
+    final opened =
+        details?.didNotificationLaunchApp ?? false;
+  
+    if (!opened) return;
+  
+    final payload =
+        details?.notificationResponse?.payload;
+  
+    // Existing Pat notification.
+    if (payload == _kPayload) {
+      await Future<void>.delayed(
+        const Duration(milliseconds: 1500),
+      );
+  
       await _openPat();
+      return;
+    }
+  
+    // Daily Check-in reminder.
+    if (CheckInReminderService.isReminderPayload(payload)) {
+      _queueDailyCheckIn(payload);
     }
   }
 

@@ -1,5 +1,6 @@
 // Hug - Mood Service
-
+import 'package:flutter/foundation.dart';
+import 'check_in_reminder_service.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class MoodCooldownException implements Exception {
@@ -131,14 +132,28 @@ class MoodService {
             'mood': cleanMood,
             'note': cleanNote.isEmpty ? null : cleanNote,
           })
-          .select('id')
+          .select('id, created_at')
           .single();
 
       if (_db.auth.currentUser?.id != user.id) {
         throw Exception('Account changed');
       }
 
-            return row['id'] as String;
+      // Schedule the next Daily Check-in reminder.
+      try {
+        await CheckInReminderService.scheduleReminder(
+          studentId: user.id,
+          checkInTime: DateTime.parse(
+            row['created_at'] as String,
+          ),
+          cooldown: cooldown,
+        );
+      } catch (error) {
+        // Notification failure must not affect a saved check-in.
+        debugPrint('HUG reminder scheduling failed: $error');
+      }
+
+        return row['id'] as String;
     } on PostgrestException catch (e) {
       if (e.code == 'P0001' &&
           e.message == 'Mood check-in cooldown is still active.') {
