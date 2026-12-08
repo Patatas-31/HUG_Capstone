@@ -45,13 +45,14 @@ class _WellnessScreenState extends State<WellnessScreen>
   // TRIGGER (decides when Pat starts a chat)
   // ---------------------------------------------------
   final TriggerRunner _runner = TriggerRunner(config: kActiveTriggerConfig);
+  bool _simulationUsed = false;
   bool _checkingTrigger = false; // a check is running
   bool _chatOpen = false; // the chatbot is already on screen
   bool _backgroundStarted = false; // background check already started
   DateTime _lastCheck = DateTime.fromMillisecondsSinceEpoch(0);
 
   // How often the trigger is checked (not every 10 seconds)
-  static const Duration kTriggerEvery = Duration(minutes: 15);
+  static const Duration kTriggerEvery = Duration(minutes: 1);
 
   // Sleep is not wired yet (waiting for real sleep records)
   static const String sleepStatus = '--';
@@ -140,7 +141,7 @@ class _WellnessScreenState extends State<WellnessScreen>
         _lastSynced = hr?.dateTo;
         _loading = false;
       });
-      _checkTrigger(); // runs at most once every 15 minutes
+      _checkTrigger(); // runs at most once every minute
     } catch (_) {
       if (mounted) setState(() => _loading = false);
     } finally {
@@ -150,16 +151,19 @@ class _WellnessScreenState extends State<WellnessScreen>
 
   // Starts the 15-minute check that also works when Hug is closed
   Future<void> _startBackground() async {
-    if (_backgroundStarted) return;
+    if (_backgroundStarted || kSimulatePatTrigger) return;
     _backgroundStarted = true;
     await HugBackground.startChecking();
   }
 
   // Checks the watch data and opens Pat if the trigger says so.
-  // It does nothing if it ran less than 15 minutes ago, or if a check
+  // It does nothing if it ran less than one minute ago, or if a check
   // is already running, or if the chatbot is already open.
   Future<void> _checkTrigger() async {
     if (_checkingTrigger || _chatOpen) return;
+    if (kSimulatePatTrigger && _simulationUsed) return;
+    final owner = Supabase.instance.client.auth.currentUser?.id;
+    if (owner == null) return;
     if (DateTime.now().difference(_lastCheck) < kTriggerEvery) return;
 
     _checkingTrigger = true;
@@ -168,19 +172,32 @@ class _WellnessScreenState extends State<WellnessScreen>
       final prefs = await SharedPreferences.getInstance();
       await prefs.reload();
 
-      final run = await _runner.run(saveIfTriggered: !kTriggerTestMode);
+      final simulated = kSimulatePatTrigger;
+      final run = simulated
+          ? _runner.simulateForTest()
+          : await _runner.run(saveIfTriggered: !kTriggerTestMode);
+      if (simulated) _simulationUsed = true;
       _lastCheck = DateTime.now();
-      await NotificationLog.markCheck();
+      if (!simulated) await NotificationLog.markCheck();
 
       if (run != null && run.result.shouldTrigger && mounted) {
         _chatOpen = true;
-        await prefs.remove(kPendingContextKey); // avoid a second chat later
-        await NotificationLog.add(run.result.type, source: 'app');
+        if (!simulated) {
+          await prefs.remove(kPendingContextKey);
+          await NotificationLog.add(run.result.type, source: 'app');
+        }
+        if (!mounted || !_connected ||
+            Supabase.instance.client.auth.currentUser?.id != owner) {
+          _chatOpen = false;
+          return;
+        }
         await Navigator.push(
           context,
           MaterialPageRoute(
             builder: (_) =>
-                ChatbotScreen(triggerContext: buildChatbotContext(run.result)),
+                ChatbotScreen(triggerContext: simulated
+                    ? 'DEVELOPMENT TEST ONLY: fictional wearable data, not actual student measurements. Ask a contextual verification question for this simulated scenario.\n${buildChatbotContext(run.result)}'
+                    : buildChatbotContext(run.result)),
           ),
         );
         _chatOpen = false;
