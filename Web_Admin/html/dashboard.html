@@ -1,0 +1,1012 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HUG Admin Dashboard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="../css/dashboard.css">
+    <script>
+        try {
+            const saved = localStorage.getItem('hug-theme');
+            if (saved) document.documentElement.setAttribute('data-theme', saved);
+        } catch (e) {}
+    </script>
+</head>
+
+<body>
+
+    <section class="admin-panel">
+
+        <aside class="sidebar">
+
+            <div class="logo">
+                <img src="../picture/star.png" alt="HUG" class="logo-img">
+                HUG Admin
+            </div>
+
+            <nav>
+
+                <a href="#dashboard-content" class="nav-dashboard">
+                    <span>▦</span>
+                    Dashboard
+                </a>
+
+                <a href="#records" class="nav-records">
+                    <span>▤</span>
+                    View Student Records
+                </a>
+
+                <a href="#support" class="nav-support">
+                    <span>✎</span>
+                    Update Support Information
+                </a>
+
+                <a href="#users" class="nav-users">
+                    <span>☰</span>
+                    Manage Users
+                </a>
+
+                <a href="#profile" class="nav-profile">
+                    <span>◉</span>
+                    Profile
+                </a>
+
+                <a href="#settings" class="nav-settings">
+                    <span>⚙</span>
+                    Settings
+                </a>
+
+                <a href="logout.html">
+                    <span>⇥</span>
+                    Log out
+                </a>
+
+            </nav>
+
+            <div class="sidebar-footer">
+                Collaboration with the OCPS of Polytechnic University of the Philippines
+            </div>
+
+        </aside>
+
+        <main class="main-content">
+
+            <section id="dashboard-content" class="page">
+
+                <header>
+                    <h1>Dashboard</h1>
+                    <p>Overview of student well-being across the app.</p>
+                </header>
+
+                <div class="statistics">
+
+                    <div class="stat-card">
+                        <h2>0</h2>
+                        <p>Total students</p>
+                    </div>
+
+                    <div class="stat-card">
+                        <h2>0</h2>
+                        <p>Checked in today</p>
+                    </div>
+
+                    <div class="stat-card">
+                        <h2>0</h2>
+                        <p>Moderate or high risk</p>
+                    </div>
+
+                    <div class="stat-card">
+                        <h2>- <small>/ 100</small></h2>
+                        <p>Average wellness score</p>
+                    </div>
+
+                </div>
+
+                <div class="dashboard-panels">
+
+                    <div class="panel">
+                        <h3 class="panel-title">Students by risk level</h3>
+
+                        <div class="risk-content">
+
+                            <div class="donut">
+                                <div class="donut-center">
+                                    <strong>0</strong>
+                                    <span>students</span>
+                                </div>
+                            </div>
+
+                            <ul class="legend">
+                                <li><i class="dot normal"></i> Normal <b>0</b></li>
+                                <li><i class="dot mild"></i> Mild <b>0</b></li>
+                                <li><i class="dot moderate"></i> Moderate <b>0</b></li>
+                                <li><i class="dot high"></i> High <b>0</b></li>
+                            </ul>
+
+                        </div>
+                    </div>
+
+                    <div class="panel">
+                        <div class="panel-head">
+                            <h3 class="panel-title">OCPS contact information</h3>
+                            <a href="#support" class="pill-btn">Update</a>
+                        </div>
+
+                        <dl class="info-list">
+                            <dt>Email</dt>
+                            <dd id="info-email">guidance@pup.edu.ph</dd>
+
+                            <dt>Phone</dt>
+                            <dd id="info-phone">(63 2) 335-IUP (335-1787) or 335-1777 local 6321</dd>
+
+                            <dt>Address</dt>
+                            <dd id="info-address">2/F Charlie del Rosario Student Development Center PUP A. Mabini Campus, Anonas St., Sta. Mesa, Manila, Philippines 1016</dd>
+                        </dl>
+                    </div>
+
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <h3 class="panel-title">Mood check-ins, last 7 days</h3>
+                        <span class="muted">0 check-ins</span>
+                    </div>
+
+                    <div class="mood-list">
+
+                        <div class="mood-row">
+                            <span>Calm</span>
+                            <div class="bar-track"><div class="bar calm" style="width: 0%"></div></div>
+                            <b>0</b>
+                        </div>
+
+                        <div class="mood-row">
+                            <span>Okay</span>
+                            <div class="bar-track"><div class="bar okay" style="width: 0%"></div></div>
+                            <b>0</b>
+                        </div>
+
+                        <div class="mood-row">
+                            <span>Tired</span>
+                            <div class="bar-track"><div class="bar tired" style="width: 0%"></div></div>
+                            <b>0</b>
+                        </div>
+
+                        <div class="mood-row">
+                            <span>Stressed</span>
+                            <div class="bar-track"><div class="bar stressed" style="width: 0%"></div></div>
+                            <b>0</b>
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <div class="panel-head">
+                        <h3 class="panel-title">High-risk students</h3>
+                        <a href="#records" class="pill-btn outline">View all</a>
+                    </div>
+
+                    <p class="empty-note">No high-risk students yet.</p>
+                </div>
+
+            </section>
+
+            <section id="records" class="page">
+
+                <header>
+                    <h1>View Student Records</h1>
+                    <p>Select a student to see their mood check-ins and screening results.</p>
+                </header>
+
+                <div class="records-toolbar">
+                    <input type="text" id="records-search" placeholder="Search by name or student ID" autocomplete="off">
+
+                    <select id="records-category">
+                        <option value="all">All categories</option>
+                    </select>
+                </div>
+
+                <div class="risk-filters" id="risk-filters">
+                    <button type="button" class="filter-pill active" data-risk="all">All risk levels</button>
+                    <button type="button" class="filter-pill" data-risk="normal">Normal</button>
+                    <button type="button" class="filter-pill" data-risk="mild">Mild</button>
+                    <button type="button" class="filter-pill" data-risk="moderate">Moderate</button>
+                    <button type="button" class="filter-pill" data-risk="high">High</button>
+                </div>
+
+                <div class="student-grid" id="student-grid"></div>
+
+                <p class="records-empty" id="records-empty" hidden>No students found.</p>
+
+            </section>
+
+            <section id="support" class="page">
+
+                <header>
+                    <h1>Update Support Information</h1>
+                    <p>Change the OCPS contact details students see in the app.</p>
+                </header>
+
+                <form class="panel support-card" id="support-form" novalidate>
+
+                    <div class="form-group">
+                        <label for="support-email">Email</label>
+                        <input type="email" id="support-email" value="guidance@pup.edu.ph" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="support-contact">Contact Number</label>
+                        <input type="text" id="support-contact" value="(63 2) 335-IUP (335-1787) or 335-1777 local 6321" readonly>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="support-location">Location</label>
+                        <textarea id="support-location" rows="2" readonly>2/F Charlie del Rosario Student Development Center PUP A. Mabini Campus, Anonas St., Sta. Mesa, Manila, Philippines 1016</textarea>
+                    </div>
+
+                    <div class="support-buttons">
+                        <button type="button" class="btn-cancel" id="support-edit">Edit</button>
+                        <button type="submit" class="btn-primary" id="support-save" hidden>Save changes</button>
+                        <button type="button" class="btn-cancel" id="support-cancel" hidden>Cancel</button>
+                    </div>
+
+                    <p class="form-message" id="support-message" role="status"></p>
+
+                </form>
+
+            </section>
+
+            <section id="users" class="page">
+
+                <header>
+                    <h1>Manage Users</h1>
+                    <p>Select a user to see their profile, or delete their account.</p>
+                </header>
+
+                <div class="users-grid">
+
+                    <div class="panel manage-users">
+                        <div class="panel-head">
+                            <h3 class="panel-title">All users</h3>
+                            <span class="muted" id="user-count">0 users</span>
+                        </div>
+
+                        <div class="user-list" id="user-list"></div>
+
+                        <p class="records-empty" id="users-empty" hidden>No users found.</p>
+                    </div>
+
+                    <div class="panel user-card">
+
+                        <p class="records-empty" id="user-card-empty">Select a user to view their profile.</p>
+
+                        <div id="user-card-body" hidden>
+                            <div class="profile-top">
+                                <div class="profile-avatar" id="uc-avatar">
+                                    <img id="uc-photo" class="profile-photo" src="" alt="User photo" hidden>
+
+                                    <span id="uc-initial">-</span>
+
+                                    <label class="avatar-edit" for="uc-photo-input" title="Change photo">✎</label>
+                                    <input type="file" id="uc-photo-input" accept="image/png, image/jpeg, image/webp" hidden>
+                                </div>
+                                <div>
+                                    <h3 class="profile-name" id="uc-name">-----------</h3>
+                                    <p class="profile-role" id="uc-role">-----------</p>
+                                </div>
+                            </div>
+
+                            <dl class="profile-info">
+                                <dt>Student ID</dt>
+                                <dd id="uc-studentid">-----------</dd>
+
+                                <dt>Course</dt>
+                                <dd id="uc-course">-----------</dd>
+
+                                <dt>Result</dt>
+                                <dd id="uc-result">-----------</dd>
+
+                                <dt>Risk level</dt>
+                                <dd><span class="badge" id="uc-risk">-</span></dd>
+                            </dl>
+
+                            <div class="profile-actions">
+                                <button type="button" class="btn-danger" id="uc-delete">Delete profile</button>
+                            </div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+            <section id="profile" class="page">
+
+                <header>
+                    <h1>Profile</h1>
+                    <p>Your admin account and display settings.</p>
+                </header>
+
+                <div class="panel">
+                    <div class="profile-top no-margin">
+                        <div class="profile-avatar solid" id="profile-avatar">
+                            <img id="profile-photo" class="profile-photo" src="" alt="Profile photo" hidden>
+                            <span id="profile-initial">AM</span>
+                        </div>
+                        <div>
+                            <h3 class="profile-name" id="profile-name">Adh Minh</h3>
+                            <p class="profile-role" id="profile-role">OCPS Administrator</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <dl class="profile-info profile-details">
+                        <dt>Email</dt>
+                        <dd><a id="pd-email" class="email-link" href="mailto:adhminh@school.edu.ph">adhminh@school.edu.ph</a></dd>
+
+                        <dt>Office</dt>
+                        <dd id="pd-office">Counseling and Psychological Services</dd>
+
+                        <dt>Admin ID</dt>
+                        <dd id="pd-adminid">ADM-001</dd>
+
+                        <dt>Last sign-in</dt>
+                        <dd id="pd-lastsign">05 December, 2026 - 8:00 PM (Today)</dd>
+                    </dl>
+                </div>
+
+                <div class="panel theme-card">
+                    <h3 class="panel-title">Theme</h3>
+
+                    <div class="theme-toggle">
+                        <button type="button" data-theme="light">Light</button>
+                        <button type="button" data-theme="dark">Dark</button>
+                    </div>
+                </div>
+
+            </section>
+
+            <section id="settings" class="page">
+
+                <header>
+                    <h1>Settings</h1>
+                    <p>Update your photo, account details and password.</p>
+                </header>
+
+                <div class="panel">
+                    <h3 class="panel-title">Profile picture</h3>
+
+                    <div class="settings-photo">
+                        <div class="profile-avatar solid settings-avatar" id="st-avatar">
+                            <img id="st-photo" class="profile-photo" src="" alt="Profile photo" hidden>
+                            <span id="st-initial">AM</span>
+                        </div>
+
+                        <div>
+                            <div class="settings-photo-actions">
+                                <label class="btn-primary" for="st-photo-input">Upload photo</label>
+                                <input type="file" id="st-photo-input" accept="image/png, image/jpeg, image/webp" hidden>
+                                <button type="button" class="btn-cancel" id="st-photo-remove">Remove</button>
+                            </div>
+                            <p class="theme-note" id="st-photo-msg">PNG, JPG or WEBP. Maximum size is 5MB.</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel">
+                    <h3 class="panel-title">Account information</h3>
+
+                    <form class="settings-form" id="account-form" novalidate>
+
+                        <div class="form-group">
+                            <label for="st-name">Full name</label>
+                            <input type="text" id="st-name" autocomplete="name">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="st-email">Email</label>
+                            <input type="email" id="st-email" autocomplete="email">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="st-office">Office</label>
+                            <input type="text" id="st-office">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="st-adminid">Admin ID</label>
+                            <input type="text" id="st-adminid" disabled>
+                        </div>
+
+                        <button type="submit" class="btn-primary">Save changes</button>
+                        <p class="form-message" id="account-msg" role="status"></p>
+
+                    </form>
+                </div>
+
+                <div class="panel">
+                    <h3 class="panel-title">Change password</h3>
+
+                    <form class="settings-form" id="password-form" novalidate>
+
+                        <div class="form-group">
+                            <label for="pw-current">Current password</label>
+                            <input type="password" id="pw-current" autocomplete="current-password">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="pw-new">New password</label>
+                            <input type="password" id="pw-new" autocomplete="new-password">
+                        </div>
+
+                        <div class="form-group">
+                            <label for="pw-confirm">Confirm new password</label>
+                            <input type="password" id="pw-confirm" autocomplete="new-password">
+                        </div>
+
+                        <label class="check-row">
+                            <input type="checkbox" id="pw-show"> Show passwords
+                        </label>
+
+                        <p class="theme-note pw-hint">Use at least 8 characters.</p>
+
+                        <button type="submit" class="btn-primary">Update password</button>
+                        <p class="form-message" id="password-msg" role="status"></p>
+
+                    </form>
+                </div>
+
+            </section>
+
+        </main>
+
+    </section>
+
+    <div class="modal-overlay" id="delete-modal" hidden>
+        <div class="modal" role="dialog" aria-modal="true" aria-labelledby="delete-title">
+            <h3 id="delete-title">Delete student profile?</h3>
+            <p>
+                You are about to delete <b id="delete-name">-----------</b>.
+                This will remove their profile and well-being records. This action cannot be undone.
+            </p>
+
+            <label class="modal-label" for="delete-confirm-input">
+                Type <b>DELETE</b> to confirm
+            </label>
+            <input type="text" id="delete-confirm-input" autocomplete="off" placeholder="DELETE">
+
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel" id="delete-cancel">Cancel</button>
+                <button type="button" class="btn-danger" id="delete-confirm" disabled>Delete profile</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+
+        let students = [
+            { id: 1, name: 'Maria Santos',    studentId: '2024-10000-MN-0', course: 'BSIT 1-1', result: 'Minimal / within normal range', risk: 'normal' },
+            { id: 2, name: 'Jose Reyes',      studentId: '2024-10743-MN-0', course: 'BSBA 2-2', result: 'Minimal / within normal range', risk: 'normal' },
+            { id: 3, name: 'Angela Cruz',     studentId: '2024-11486-MN-0', course: 'BSED 3-3', result: 'Mild anxiety',                  risk: 'mild' },
+            { id: 4, name: 'Miguel Bautista', studentId: '2024-12229-MN-0', course: 'BSCE 4-1', result: 'Moderate depression',           risk: 'moderate' },
+            { id: 5, name: 'Sofia Garcia',    studentId: '2024-12972-MN-0', course: 'BSN 1-2',  result: 'Severe stress',                 risk: 'high' }
+        ];
+
+        const RISK_LABELS = { normal: 'Normal', mild: 'Mild', moderate: 'Moderate', high: 'High' };
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function avatarContent(s) {
+            if (s.photo && s.photo.startsWith('data:image/')) {
+                return '<img src="' + s.photo + '" alt="">';
+            }
+            return escapeHtml(s.name.charAt(0).toUpperCase());
+        }
+
+        function loadUserPhotos() {
+            try {
+                const saved = JSON.parse(localStorage.getItem('hug-user-photos') || '{}');
+                students.forEach(s => { if (saved[s.id]) s.photo = saved[s.id]; });
+            } catch (e) {}
+        }
+
+        function saveUserPhoto(id, photo) {
+            try {
+                const saved = JSON.parse(localStorage.getItem('hug-user-photos') || '{}');
+                saved[id] = photo;
+                localStorage.setItem('hug-user-photos', JSON.stringify(saved));
+            } catch (e) {}
+        }
+
+        loadUserPhotos();
+
+        let viewedUserId = null;
+
+        const grid = document.getElementById('student-grid');
+        const recordsEmpty = document.getElementById('records-empty');
+        const searchInput = document.getElementById('records-search');
+        const categorySelect = document.getElementById('records-category');
+        const riskFilters = document.getElementById('risk-filters');
+
+        const modal = document.getElementById('delete-modal');
+        const deleteName = document.getElementById('delete-name');
+        const confirmInput = document.getElementById('delete-confirm-input');
+        const confirmBtn = document.getElementById('delete-confirm');
+        const cancelBtn = document.getElementById('delete-cancel');
+
+        let activeRisk = 'all';
+        let pendingDeleteId = null;
+
+        function buildCategories() {
+            const current = categorySelect.value;
+            const categories = [...new Set(students.map(s => s.result))];
+
+            categorySelect.innerHTML =
+                '<option value="all">All categories</option>' +
+                categories.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+
+            categorySelect.value = categories.includes(current) ? current : 'all';
+        }
+
+        function renderStudents() {
+            const query = searchInput.value.trim().toLowerCase();
+            const category = categorySelect.value;
+
+            const filtered = students.filter(s =>
+                (activeRisk === 'all' || s.risk === activeRisk) &&
+                (category === 'all' || s.result === category) &&
+                (s.name.toLowerCase().includes(query) || s.studentId.toLowerCase().includes(query))
+            );
+
+            grid.innerHTML = filtered.map(s => `
+                <article class="student-card">
+                    <button type="button" class="card-delete" data-id="${s.id}" title="Delete profile" aria-label="Delete ${escapeHtml(s.name)}">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                            <path d="M10 11v6M14 11v6"></path>
+                            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                        </svg>
+                    </button>
+
+                    <div class="student-card-top">
+                        <div class="avatar">${avatarContent(s)}</div>
+                        <div class="student-card-info">
+                            <strong>${escapeHtml(s.name)}</strong>
+                            <span>${escapeHtml(s.studentId)} · ${escapeHtml(s.course)}</span>
+                        </div>
+                    </div>
+
+                    <div class="student-card-bottom">
+                        <p>${escapeHtml(s.result)}</p>
+                        <span class="badge ${escapeHtml(s.risk)}">${RISK_LABELS[s.risk] || escapeHtml(s.risk)}</span>
+                    </div>
+                </article>
+            `).join('');
+
+            recordsEmpty.hidden = filtered.length > 0;
+        }
+
+        searchInput.addEventListener('input', renderStudents);
+        categorySelect.addEventListener('change', renderStudents);
+
+        riskFilters.addEventListener('click', e => {
+            const pill = e.target.closest('.filter-pill');
+            if (!pill) return;
+
+            riskFilters.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+            pill.classList.add('active');
+            activeRisk = pill.dataset.risk;
+            renderStudents();
+        });
+
+        function openDeleteModal(id) {
+            const student = students.find(s => s.id === id);
+            if (!student) return;
+
+            pendingDeleteId = id;
+            deleteName.textContent = student.name;
+            confirmInput.value = '';
+            confirmBtn.disabled = true;
+            modal.hidden = false;
+            confirmInput.focus();
+        }
+
+        function closeDeleteModal() {
+            modal.hidden = true;
+            pendingDeleteId = null;
+        }
+
+        grid.addEventListener('click', e => {
+            const btn = e.target.closest('.card-delete');
+            if (btn) openDeleteModal(Number(btn.dataset.id));
+        });
+
+        confirmInput.addEventListener('input', () => {
+            confirmBtn.disabled = confirmInput.value.trim() !== 'DELETE';
+        });
+
+        confirmBtn.addEventListener('click', () => {
+            if (confirmInput.value.trim() !== 'DELETE' || pendingDeleteId === null) return;
+
+            if (viewedUserId === pendingDeleteId) clearUser();
+
+            students = students.filter(s => s.id !== pendingDeleteId);
+            buildCategories();
+            renderStudents();
+            renderUsers();
+            closeDeleteModal();
+        });
+
+        cancelBtn.addEventListener('click', closeDeleteModal);
+
+        modal.addEventListener('click', e => {
+            if (e.target === modal) closeDeleteModal();
+        });
+
+        document.addEventListener('keydown', e => {
+            if (e.key === 'Escape' && !modal.hidden) closeDeleteModal();
+        });
+
+        buildCategories();
+        renderStudents();
+
+        /* ---------- MANAGE USERS ---------- */
+
+        const userList = document.getElementById('user-list');
+        const usersEmpty = document.getElementById('users-empty');
+        const userCount = document.getElementById('user-count');
+
+        function renderUsers() {
+            userList.innerHTML = students.map(s => `
+                <div class="user-row${s.id === viewedUserId ? ' selected' : ''}" data-id="${s.id}" tabindex="0" role="button" aria-label="View ${escapeHtml(s.name)}">
+                    <div class="avatar">${avatarContent(s)}</div>
+                    <div class="student-info">
+                        <strong>${escapeHtml(s.name)}</strong>
+                        <span>${escapeHtml(s.studentId)} · ${escapeHtml(s.course)}</span>
+                    </div>
+                    <button type="button" class="user-delete" data-id="${s.id}" aria-label="Delete ${escapeHtml(s.name)}">
+                        <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3 6 5 6 21 6"></polyline>
+                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                            <path d="M10 11v6M14 11v6"></path>
+                            <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+                        </svg>
+                        Delete
+                    </button>
+                </div>
+            `).join('');
+
+            userCount.textContent = students.length + (students.length === 1 ? ' user' : ' users');
+            usersEmpty.hidden = students.length > 0;
+        }
+
+        const ucEmpty = document.getElementById('user-card-empty');
+        const ucBody = document.getElementById('user-card-body');
+        const ucPhoto = document.getElementById('uc-photo');
+        const ucInitial = document.getElementById('uc-initial');
+        const ucPhotoInput = document.getElementById('uc-photo-input');
+        const ucName = document.getElementById('uc-name');
+        const ucRole = document.getElementById('uc-role');
+        const ucStudentId = document.getElementById('uc-studentid');
+        const ucCourse = document.getElementById('uc-course');
+        const ucResult = document.getElementById('uc-result');
+        const ucRisk = document.getElementById('uc-risk');
+
+        function showUser(id) {
+            const s = students.find(x => x.id === id);
+            if (!s) return;
+
+            viewedUserId = id;
+
+            ucInitial.textContent = s.name.charAt(0).toUpperCase();
+            if (s.photo) {
+                ucPhoto.src = s.photo;
+                ucPhoto.hidden = false;
+                ucInitial.hidden = true;
+            } else {
+                ucPhoto.removeAttribute('src');
+                ucPhoto.hidden = true;
+                ucInitial.hidden = false;
+            }
+            ucName.textContent = s.name;
+            ucRole.textContent = s.studentId + ' · ' + s.course;
+            ucStudentId.textContent = s.studentId;
+            ucCourse.textContent = s.course;
+            ucResult.textContent = s.result;
+            ucRisk.className = 'badge ' + s.risk;
+            ucRisk.textContent = RISK_LABELS[s.risk] || s.risk;
+
+            ucEmpty.hidden = true;
+            ucBody.hidden = false;
+
+            userList.querySelectorAll('.user-row').forEach(r =>
+                r.classList.toggle('selected', Number(r.dataset.id) === id));
+        }
+
+        function clearUser() {
+            viewedUserId = null;
+            ucBody.hidden = true;
+            ucEmpty.hidden = false;
+        }
+
+        userList.addEventListener('click', e => {
+            const del = e.target.closest('.user-delete');
+            if (del) {
+                openDeleteModal(Number(del.dataset.id));
+                return;
+            }
+            const row = e.target.closest('.user-row');
+            if (row) showUser(Number(row.dataset.id));
+        });
+
+        userList.addEventListener('keydown', e => {
+            if (e.key !== 'Enter' || e.target.closest('.user-delete')) return;
+            const row = e.target.closest('.user-row');
+            if (row) showUser(Number(row.dataset.id));
+        });
+
+        ucPhoto.addEventListener('error', () => {
+            ucPhoto.hidden = true;
+            ucInitial.hidden = false;
+        });
+
+        ucPhotoInput.addEventListener('change', () => {
+            const file = ucPhotoInput.files[0];
+            if (!file || viewedUserId === null) return;
+
+            if (!file.type.startsWith('image/')) {
+                alert('Please choose an image file.');
+                ucPhotoInput.value = '';
+                return;
+            }
+
+            if (file.size > 5 * 1024 * 1024) {
+                alert('Image is too large. Maximum size is 5MB.');
+                ucPhotoInput.value = '';
+                return;
+            }
+
+            const id = viewedUserId;
+            const reader = new FileReader();
+            reader.onload = () => {
+                const student = students.find(x => x.id === id);
+                if (!student) return;
+
+                student.photo = reader.result;
+                saveUserPhoto(id, reader.result);
+                showUser(id);
+                renderUsers();
+                renderStudents();
+            };
+            reader.readAsDataURL(file);
+            ucPhotoInput.value = '';
+        });
+
+        document.getElementById('uc-delete').addEventListener('click', () => {
+            if (viewedUserId !== null) openDeleteModal(viewedUserId);
+        });
+
+        renderUsers();
+
+        /* ---------- ADMIN PROFILE + SETTINGS ---------- */
+
+        const DEFAULT_ADMIN = {
+            name: 'Adh Minh',
+            role: 'OCPS Administrator',
+            email: 'adhminh@school.edu.ph',
+            office: 'Counseling and Psychological Services',
+            adminId: 'ADM-001',
+            lastSignIn: '05 December, 2026 - 8:00 PM (Today)'
+        };
+
+        let admin = Object.assign({}, DEFAULT_ADMIN);
+        let adminPhoto = '';
+
+        try {
+            Object.assign(admin, JSON.parse(localStorage.getItem('hug-admin-profile') || '{}'));
+            adminPhoto = localStorage.getItem('hug-admin-photo') || '';
+        } catch (e) {}
+
+        const MAX_PHOTO_SIZE = 5 * 1024 * 1024;
+
+        const $ = id => document.getElementById(id);
+
+        function initials(name) {
+            const parts = name.trim().split(/\s+/).filter(Boolean);
+            if (!parts.length) return '-';
+            const first = parts[0].charAt(0);
+            const last = parts.length > 1 ? parts[parts.length - 1].charAt(0) : '';
+            return (first + last).toUpperCase();
+        }
+
+        function setAvatar(imgEl, initialEl) {
+            initialEl.textContent = initials(admin.name);
+            if (adminPhoto) {
+                imgEl.src = adminPhoto;
+                imgEl.hidden = false;
+                initialEl.hidden = true;
+            } else {
+                imgEl.removeAttribute('src');
+                imgEl.hidden = true;
+                initialEl.hidden = false;
+            }
+        }
+
+        function renderAdmin() {
+            setAvatar($('profile-photo'), $('profile-initial'));
+            setAvatar($('st-photo'), $('st-initial'));
+
+            $('profile-name').textContent = admin.name;
+            $('profile-role').textContent = admin.role;
+            $('pd-email').textContent = admin.email;
+            $('pd-email').href = 'mailto:' + admin.email;
+            $('pd-office').textContent = admin.office;
+            $('pd-adminid').textContent = admin.adminId;
+            $('pd-lastsign').textContent = admin.lastSignIn;
+        }
+
+        function fillAccountForm() {
+            $('st-name').value = admin.name;
+            $('st-email').value = admin.email;
+            $('st-office').value = admin.office;
+            $('st-adminid').value = admin.adminId;
+        }
+
+        function saveAdmin() {
+            try { localStorage.setItem('hug-admin-profile', JSON.stringify(admin)); } catch (e) {}
+        }
+
+        function setMessage(el, text, type) {
+            el.textContent = text;
+            el.className = 'form-message' + (type ? ' ' + type : '');
+        }
+
+        $('st-photo').addEventListener('error', () => { adminPhoto = ''; renderAdmin(); });
+        $('profile-photo').addEventListener('error', () => { adminPhoto = ''; renderAdmin(); });
+
+        /* picture */
+        $('st-photo-input').addEventListener('change', () => {
+            const input = $('st-photo-input');
+            const file = input.files[0];
+            const msg = $('st-photo-msg');
+            if (!file) return;
+
+            if (!file.type.startsWith('image/')) {
+                setMessage(msg, 'Please choose an image file.', 'error');
+                input.value = '';
+                return;
+            }
+
+            if (file.size > MAX_PHOTO_SIZE) {
+                setMessage(msg, 'Image is too large. Maximum size is 5MB.', 'error');
+                input.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = () => {
+                adminPhoto = reader.result;
+                try { localStorage.setItem('hug-admin-photo', adminPhoto); } catch (e) {}
+                renderAdmin();
+                setMessage(msg, 'Profile picture updated.', 'success');
+            };
+            reader.readAsDataURL(file);
+            input.value = '';
+        });
+
+        $('st-photo-remove').addEventListener('click', () => {
+            adminPhoto = '';
+            try { localStorage.removeItem('hug-admin-photo'); } catch (e) {}
+            renderAdmin();
+            setMessage($('st-photo-msg'), 'Profile picture removed.', 'success');
+        });
+
+        /* account information */
+        $('account-form').addEventListener('submit', e => {
+            e.preventDefault();
+
+            const name = $('st-name').value.trim();
+            const email = $('st-email').value.trim();
+            const office = $('st-office').value.trim();
+            const msg = $('account-msg');
+
+            if (!name || !email || !office) {
+                setMessage(msg, 'Please fill in all fields.', 'error');
+                return;
+            }
+
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+                setMessage(msg, 'Please enter a valid email address.', 'error');
+                return;
+            }
+
+            admin.name = name;
+            admin.email = email;
+            admin.office = office;
+            saveAdmin();
+            renderAdmin();
+            setMessage(msg, 'Changes saved.', 'success');
+        });
+
+        /* password */
+        $('pw-show').addEventListener('change', () => {
+            const type = $('pw-show').checked ? 'text' : 'password';
+            ['pw-current', 'pw-new', 'pw-confirm'].forEach(id => { $(id).type = type; });
+        });
+
+        $('password-form').addEventListener('submit', e => {
+            e.preventDefault();
+
+            const current = $('pw-current').value;
+            const next = $('pw-new').value;
+            const confirm = $('pw-confirm').value;
+            const msg = $('password-msg');
+
+            if (!current || !next || !confirm) {
+                setMessage(msg, 'Please fill in all password fields.', 'error');
+                return;
+            }
+
+            if (next.length < 8) {
+                setMessage(msg, 'New password must be at least 8 characters.', 'error');
+                return;
+            }
+
+            if (next === current) {
+                setMessage(msg, 'New password must be different from the current one.', 'error');
+                return;
+            }
+
+            if (next !== confirm) {
+                setMessage(msg, 'New passwords do not match.', 'error');
+                return;
+            }
+
+            /* TODO: send current + new password to the server here. */
+            $('password-form').reset();
+            $('pw-show').checked = false;
+            ['pw-current', 'pw-new', 'pw-confirm'].forEach(id => { $(id).type = 'password'; });
+            setMessage(msg, 'Password updated.', 'success');
+        });
+
+        renderAdmin();
+        fillAccountForm();
+
+        /* theme */
+        const themeButtons = document.querySelectorAll('.theme-toggle button');
+
+        function markActiveTheme(theme) {
+            themeButtons.forEach(b => b.classList.toggle('active', b.dataset.theme === theme));
+        }
+
+        let currentTheme = 'light';
+        try { currentTheme = localStorage.getItem('hug-theme') || 'light'; } catch (e) {}
+        if (currentTheme !== 'dark') currentTheme = 'light';
+        markActiveTheme(currentTheme);
+
+        themeButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                markActiveTheme(btn.dataset.theme);
+                document.documentElement.setAttribute('data-theme', btn.dataset.theme);
+                try { localStorage.setItem('hug-theme', btn.dataset.theme); } catch (e) {}
+            });
+        });
+    </script>
+
+    <script src="../js/support-edit.js"></script>
+    <script src="../js/support-validation.js"></script>
+    <script src="../js/support-save.js"></script>
+
+</body>
+</html>

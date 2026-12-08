@@ -582,6 +582,9 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     // Pat's first question arrives (the typing bubble shows instead).
     final bool isEmpty = messages.isEmpty && !isWaiting && !chatLocked;
 
+    // true = the keyboard is open (the student is typing)
+    final bool keyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+
     return Scaffold(
       backgroundColor: kBackground,
       body: SafeArea(
@@ -607,7 +610,8 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
                 ),
               ),
             buildInputBar(),
-            buildDisclaimer(),
+            // Smaller note while typing so the text box sits near the keyboard
+            buildDisclaimer(keyboardOpen: keyboardOpen),
           ],
         ),
       ),
@@ -656,13 +660,13 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             SizedBox(
-             width: 150,
-             height: 150,
+              width: 150,
+              height: 150,
               child: Image.asset(
-              'assets/images/hug_logo.png',
-              fit: BoxFit.contain,
-             ),
+                'assets/images/hug_logo.png',
+                fit: BoxFit.contain,
               ),
+            ),
             const SizedBox(height: 14),
             const Text(
               'How can I assist\nyou today?',
@@ -908,7 +912,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
   }
 
   // ---------------------------------------------------
-  // SMALL NOTE UNDER THE INPUT BAR
+  // SUPPORT DIALOG (opened by the crisis link)
   // ---------------------------------------------------
   Future<void> showSupportDialog() async {
     final withdraw = await showDialog<bool>(
@@ -926,7 +930,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               Text('If you might hurt yourself or are in immediate danger, call 911 or go to the nearest emergency department. Reach out to someone you trust.'),
               SizedBox(height: 16),
               Text('Contact OCPS', style: TextStyle(fontWeight: FontWeight.bold)),
-              Text('You can visit your campus OCPS office for counseling support. Contact details are pending verification.'),
+              Text('You can visit your campus OCPS office for counseling support. Contact details are (63 2) 335-1PUP (335-1787) or 335-1777 local 6321.'),
               SizedBox(height: 16),
               Text('Participation in check-ins is voluntary.'),
             ],
@@ -1008,9 +1012,34 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
     }
   }
 
-  Widget buildDisclaimer() {
+  // ---------------------------------------------------
+  // SMALL NOTE UNDER THE INPUT BAR
+  // ---------------------------------------------------
+  // The disclaimer and crisis link always show under the text box.
+  // keyboardOpen = true: slightly tighter padding while typing.
+  Widget buildDisclaimer({bool keyboardOpen = false}) {
+    // Compact link: removes the default 48px minimum height of TextButton
+    final Widget crisisLink = TextButton(
+      onPressed: showSupportDialog,
+      style: TextButton.styleFrom(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        minimumSize: Size.zero,
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+      ),
+      child: const Text(
+        'In a crisis, get immediate support.',
+        textAlign: TextAlign.center,
+        style: TextStyle(
+          fontSize: 12,
+          color: kCoral,
+          decoration: TextDecoration.underline,
+        ),
+      ),
+    );
+
+    // Disclaimer + crisis link (always shown, even while typing)
     return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 4, 24, 8),
+      padding: EdgeInsets.fromLTRB(24, keyboardOpen ? 6 : 8, 24, keyboardOpen ? 6 : 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1019,19 +1048,12 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
             textAlign: TextAlign.center,
             style: TextStyle(fontSize: 9, color: Colors.black54),
           ),
-          TextButton(
-            onPressed: showSupportDialog,
-            child: const Text(
-              'In a crisis, get immediate support.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: kCoral, decoration: TextDecoration.underline),
-            ),
-          ),
+          const SizedBox(height: 2),
+          crisisLink,
         ],
       ),
     );
   }
-
 }
 
 // =====================================================
