@@ -930,7 +930,7 @@ class _ChatbotScreenState extends State<ChatbotScreen> {
               Text('If you might hurt yourself or are in immediate danger, call 911 or go to the nearest emergency department. Reach out to someone you trust.'),
               SizedBox(height: 16),
               Text('Contact OCPS', style: TextStyle(fontWeight: FontWeight.bold)),
-              Text('You can visit your campus OCPS office for counseling support. Contact details are pending verification.'),
+              Text('You can visit your campus OCPS office for counseling support. Contact details are (63 2) 335-1PUP (335-1787) or 335-1777 local 6321.'),
               SizedBox(height: 16),
               Text('Participation in check-ins is voluntary.'),
             ],
