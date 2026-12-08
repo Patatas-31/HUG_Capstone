@@ -5,9 +5,15 @@
 //
 // Put this file in the SAME folder as trigger_service.dart and health_reader.dart.
 
+import 'package:flutter/foundation.dart';
+
 import 'health_reader.dart';
 import 'health_service.dart';
 import 'trigger_service.dart';
+
+// Explicit opt-in; never enabled in release builds.
+const bool kSimulatePatTrigger = kDebugMode &&
+    bool.fromEnvironment('HUG_SIMULATE_PAT', defaultValue: false);
 
 class TriggerRunResult {
   final HealthSnapshot snapshot; // what was read from the watch
@@ -24,6 +30,33 @@ class TriggerRunner {
 
   final HealthReader reader;
   final TriggerConfig config;
+
+  // Fictional input only; never reads or writes the real cooldown.
+  TriggerRunResult simulateForTest() {
+    if (!kSimulatePatTrigger) {
+      throw StateError('Simulation is disabled.');
+    }
+    final now = DateTime.now();
+    final input = TriggerInput(
+      now: now,
+      recentHeartRate: 109,
+      recentSteps: 0,
+      recentWindowMinutes: 60,
+      baseline: const PersonalBaseline(restingHeartRate: 75),
+    );
+    final snapshot = HealthSnapshot(
+      input: input,
+      recentHrSamples: 1,
+      latestHrTime: now,
+      hrSources: const {'SIMULATED'},
+      days: const [],
+    );
+    final result = evaluateTrigger(input, config: config);
+    debugPrint('[HUG TEST] SIMULATED HR=109 baseline=75 '
+        'shouldTrigger=${result.shouldTrigger} type=${result.type.name}');
+    return TriggerRunResult(snapshot, result);
+  }
+
 
   // Reads Health Connect, runs the trigger, and (if it triggered and
   // saveIfTriggered is true) saves the time so the 6-hour cooldown starts.
